@@ -187,7 +187,7 @@ export class FileOperationHandlers {
    * 用 != null 在本地会恒为 true 导致按钮误显示。
    * 物理机本地文件系统不提供下载（本地文件复制无意义）。
    * 行为对齐官方 Explorer 的 explorer.download（FileDownload.doDownloadNative）：
-   *  - 弹出保存对话框，默认目录为用户主目录
+   *  - 弹出保存对话框，默认定位在源文件所在位置
    *  - 通过 workspace.fs.copy 将远程文件复制到本地目标
    *  - 多选时逐个弹窗，用户取消一个则取消剩余
    */
