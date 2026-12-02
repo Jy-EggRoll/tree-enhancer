@@ -19,6 +19,30 @@ import sourceMapSupport from "source-map-support";
 const log = getLogger();
 
 /**
+ * 定位类命令（重命名）的目标项。
+ *
+ * 与 getSelection 的区别在于这类命令只处理单项：多选时右键某一项，
+ * getSelection 会把整个选中集传下去，命令取 items[0] 就可能落到选中集首项
+ * 而不是右键项，所以有右键项时只认右键项。
+ * 键位（F2）与命令面板调用不带参数，此时回退到选中集首项——否则用户明明
+ * 已在树里选中文件，按 F2 却只得到"请先选择文件"的提示。
+ * TreeView 不提供"焦点项"，选中集的顺序也没有约定，多选且无右键项时只能取首项；
+ * 这与命令本身只重命名 items[0] 的既有语义一致。
+ * @param treeItem 右键传入的项，键位调用时为 undefined
+ * @param selection 当前树视图选中集
+ */
+export function getSingleTarget(
+  treeItem: TerminalFileTreeItem | undefined,
+  selection: readonly TerminalFileTreeItem[],
+): TerminalFileTreeItem[] {
+  if (treeItem) {
+    return [treeItem];
+  }
+  const first = selection[0];
+  return first ? [first] : [];
+}
+
+/**
  * 扩展激活入口函数，VSCode 启动扩展/首次使用扩展功能时触发，context 为扩展上下文对象
  * @param context
  */
@@ -175,6 +199,8 @@ export function activate(context: vscode.ExtensionContext) {
     //  - newFile/newFolder/rename 只作用于"右键项所在位置"，不应受选中集影响。
     //    若传 getSelection(treeItem)，多选时（如选中 [A,B] 再右键 B）
     //    可能定位/重命名到选中集首项 A，与用户意图不符。
+    //    newFile/newFolder 无右键项时（标题栏按钮）按既有语义定位到 CWD，
+    //    rename 无右键项时（F2）则要回退到选中集首项，见 getSingleTarget。
     //  - delete/download 支持多选批量，故传整个选中集。
     const newFileCommand = vscode.commands.registerCommand(
       "tree-enhancer.newFile",
@@ -191,7 +217,7 @@ export function activate(context: vscode.ExtensionContext) {
     const renameCommand = vscode.commands.registerCommand(
       "tree-enhancer.rename",
       (treeItem?: TerminalFileTreeItem) => {
-        fileOps.rename(treeItem ? [treeItem] : []);
+        fileOps.rename(getSingleTarget(treeItem, treeView.selection));
       },
     );
     const deleteCommand = vscode.commands.registerCommand(

@@ -6,6 +6,7 @@
  */
 
 import "./calculateFolderCommand.test";
+import "./commandTargets.test";
 import "./entrySorting.test";
 import "./excludeMatcher.test";
 import "./fileOperations.test";
