@@ -62,9 +62,9 @@ export class CalculateFolderCommand {
    * 注意：命令必须携带目标文件夹 uri 调用（右键菜单来源），不再支持无参快捷键触发。
    */
   public async execute(uri?: vscode.Uri): Promise<void> {
-    // 上一次计算若仍在进行，先真正取消掉再开始新的。
-    // 旧实现只是置一个静态标志位，紧接着又被复位，于是被"取消"的运行继续跑完
-    // 并与新运行叠加：实测峰值在途与堆占用都翻倍，双击右键菜单即可复现。
+    // 先取消上一次仍在进行的计算，再开始新的。
+    // 只置状态位而不真正取消，旧运行会继续跑完并与新运行叠加，
+    // 峰值在途任务与堆占用都会翻倍，双击右键菜单即可复现。
     this.cancel();
 
     if (this.hasResult) {
@@ -79,7 +79,6 @@ export class CalculateFolderCommand {
 
     if (!uri) {
       // 无目标 uri（例如从命令面板手动触发）时无法确定要计算哪个文件夹，直接放弃。
-      // 曾支持过 alt+enter 快捷键无参触发，依赖下方被注释的剪贴板中转方案，现已移除。
       return;
     }
 
@@ -163,31 +162,6 @@ export class CalculateFolderCommand {
       run.dispose();
     }
   }
-
-  /**
-   * 奇技淫巧 已停用
-   * 但是该代码确实是有效果的，所以保留这段注释
-   * 剪贴板中转方案：利用官方 "copyFilePath" 命令间接获取“资源管理器当前选中项”的路径。
-   *
-   * 说明：
-   * 1. 仅在 Windows 上经过完善测试确认无副作用（不会污染剪贴板）。
-   * 2. 不推荐作为常规写法：依赖剪贴板状态与 VSCode 内部命令的行为细节，
-   *    一旦 VSCode 官方调整 "copyFilePath" 或剪贴板 API，极易产生难以排查的竞态问题。
-   *
-   * 曾用于支持 alt+enter 快捷键无参触发命令（已随该功能一并移除）。
-   */
-  // private async getUriSpecial(): Promise<vscode.Uri | undefined> {
-  //     const originalClipboard = await vscode.env.clipboard.readText();
-  //     await vscode.commands.executeCommand("copyFilePath");
-  //     const copiedPath = await vscode.env.clipboard.readText();
-  //     await vscode.env.clipboard.writeText(originalClipboard); // 恢复原始剪贴板内容
-  //
-  //     if (copiedPath && copiedPath !== originalClipboard) {
-  //         return vscode.Uri.file(copiedPath);
-  //     }
-  //
-  //     return undefined;
-  // }
 
   /**
    * 计算失败时给出一句原始原因；详情已写入输出日志。
