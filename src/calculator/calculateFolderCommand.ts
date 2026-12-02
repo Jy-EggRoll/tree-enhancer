@@ -9,6 +9,13 @@ import {
 } from "./folderCalculator";
 import { Formatters } from "../utils/formatters";
 import { StatusBarManager } from "../statusBarManager";
+import {
+  classifyFileSystemError,
+  getErrorMessage,
+} from "../utils/fileSystemError";
+
+/** 状态栏进度刷新间隔：每秒最多两次，避免大目录下状态栏频繁重绘 */
+const PROGRESS_UPDATE_INTERVAL_MS = 500;
 
 /**
  * 文件夹计算命令处理器
@@ -97,10 +104,28 @@ export class CalculateFolderCommand {
     runId: number,
   ): Promise<void> {
     const folderName = folderUri.path.split("/").pop() || folderUri.path;
-    this.statusBarManager.showCalculating(folderName);
+    this.statusBarManager.showCalculating(folderName, 0);
+
+    let lastProgressAt = Date.now();
+    const onProgress = (fileCount: number): void => {
+      // 陈旧运行不再写状态栏，避免与新运行的进度互相覆盖
+      if (runId !== this.runId) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastProgressAt < PROGRESS_UPDATE_INTERVAL_MS) {
+        return;
+      }
+      lastProgressAt = now;
+      this.statusBarManager.showCalculating(folderName, fileCount);
+    };
 
     try {
-      const result = await FolderCalculator.calculate(folderUri, run.token);
+      const result = await FolderCalculator.calculate(
+        folderUri,
+        run.token,
+        onProgress,
+      );
 
       if (runId !== this.runId) {
         log.debug(
@@ -125,11 +150,12 @@ export class CalculateFolderCommand {
       log.error(
         vscode.l10n.t(
           "[Calculate Folder Command] Calculation failed: {0}",
-          error instanceof Error ? error.message : String(error),
+          getErrorMessage(error),
         ),
       );
       if (runId === this.runId) {
         this.statusBarManager.hide();
+        this.reportFailure(folderUri.fsPath, error);
       }
     } finally {
       // 只有最新一次运行才有资格收尾状态位。陈旧运行若在这里复位，会把正在进行
@@ -166,6 +192,47 @@ export class CalculateFolderCommand {
   //
   //     return undefined;
   // }
+
+  /**
+   * 计算失败时向用户说明原因与下一步。
+   * 旧实现只写日志并隐藏状态栏，用户看到转圈后结果直接消失。
+   */
+  private reportFailure(folderPath: string, error: unknown): void {
+    switch (classifyFileSystemError(error)) {
+      case "permissionDenied":
+        vscode.window.showErrorMessage(
+          vscode.l10n.t(
+            "Cannot read {0}: permission denied. Check the folder's permissions and try again.",
+            folderPath,
+          ),
+        );
+        return;
+      case "missing":
+        vscode.window.showErrorMessage(
+          vscode.l10n.t(
+            "Cannot read {0}: the folder no longer exists or is no longer a folder.",
+            folderPath,
+          ),
+        );
+        return;
+      case "unavailable":
+        vscode.window.showErrorMessage(
+          vscode.l10n.t(
+            "Cannot read {0}: the file system is unavailable. Check the remote connection and try again.",
+            folderPath,
+          ),
+        );
+        return;
+      default:
+        vscode.window.showErrorMessage(
+          vscode.l10n.t(
+            "Failed to calculate {0}: {1}. See the Tree Enhancer output log for details.",
+            folderPath,
+            getErrorMessage(error),
+          ),
+        );
+    }
+  }
 
   /**
    * 显示计算结果

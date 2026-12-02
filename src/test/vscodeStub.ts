@@ -21,6 +21,22 @@ declare const __EXTENSION_ROOT__: string;
 /** 供测试注入的配置表：{ 配置节: { 键: 值 } } */
 let configStore: Record<string, Record<string, unknown>> = {};
 
+/** 已显示的错误与警告消息，供测试断言提示内容 */
+let errorMessages: string[] = [];
+let warningMessages: string[] = [];
+
+/** 模态警告的返回值（模拟用户点击某个按钮） */
+let warningResponse: string | undefined;
+
+export function __getMessages() {
+  return { error: errorMessages, warning: warningMessages };
+}
+
+/** 设置 showWarningMessage 的返回值；undefined 表示用户关闭对话框 */
+export function __setWarningResponse(response: string | undefined) {
+  warningResponse = response;
+}
+
 /** 供测试注入的 asRelativePath 结果覆盖表 */
 let relativePathOverrides: Record<string, string> = {};
 
@@ -95,6 +111,9 @@ export function __reset() {
   createdWatchers = [];
   executedCommands = [];
   commandErrors = {};
+  errorMessages = [];
+  warningMessages = [];
+  warningResponse = undefined;
   __resetFs();
 }
 
@@ -172,10 +191,18 @@ export interface VirtualEntry {
   children?: VirtualEntry[];
   /** 该条目在 stat / readDirectory 时抛错，用于覆盖容错分支 */
   fail?: boolean;
+  /** 与 fail 搭配的错误 code，用于覆盖按 code 分支的逻辑 */
+  failCode?: string;
 }
 
 /** 虚拟文件系统按绝对路径索引 */
 let virtualNodes = new Map<string, VirtualEntry>();
+
+/** fs.delete 的调用记录，用于断言是否尝试过永久删除 */
+let deleteCalls: Array<{ path: string; useTrash: boolean }> = [];
+
+/** 按路径注入删除失败 */
+let deleteErrors = new Map<string, unknown>();
 
 /** 每次文件系统调用的模拟延迟（事件循环节拍数），0 表示不延迟 */
 let fsLatencyHops = 0;
@@ -193,6 +220,8 @@ export const VIRTUAL_FS_MTIME = 1700000000000;
 
 export function __resetFs(): void {
   virtualNodes = new Map();
+  deleteCalls = [];
+  deleteErrors = new Map();
   fsLatencyHops = 0;
   fsStats.inFlight = 0;
   fsStats.peakInFlight = 0;
@@ -200,8 +229,25 @@ export function __resetFs(): void {
   fsStats.readDirCalls = 0;
 }
 
-/** 注入虚拟文件树：root 为根目录绝对路径，children 为其直接子项 */
-export function __setVirtualFs(root: string, children: VirtualEntry[]): void {
+/** 取 fs.delete 的调用记录 */
+export function __getDeleteCalls(): Array<{ path: string; useTrash: boolean }> {
+  return deleteCalls;
+}
+
+/** 让指定路径的 fs.delete 抛出给定错误 */
+export function __setDeleteError(path: string, error: unknown): void {
+  deleteErrors.set(path, error);
+}
+
+/**
+ * 注入虚拟文件树：root 为根目录绝对路径，children 为其直接子项。
+ * rootOptions 用于让根目录自身失败（例如权限不足），覆盖计算入口的失败分支。
+ */
+export function __setVirtualFs(
+  root: string,
+  children: VirtualEntry[],
+  rootOptions: Partial<VirtualEntry> = {},
+): void {
   virtualNodes = new Map();
   const index = (path: string, entry: VirtualEntry): void => {
     virtualNodes.set(path, entry);
@@ -209,7 +255,7 @@ export function __setVirtualFs(root: string, children: VirtualEntry[]): void {
       index(`${path}/${child.name}`, child);
     }
   };
-  index(root, { name: root, kind: "dir", children });
+  index(root, { name: root, kind: "dir", children, ...rootOptions });
 }
 
 /** 注入文件系统调用延迟（事件循环节拍数） */
@@ -237,6 +283,31 @@ async function fsDelay(): Promise<void> {
   for (let i = 0; i < fsLatencyHops; i++) {
     await new Promise<void>((resolve) => setImmediate(resolve));
   }
+}
+
+/** 构造带 code 的虚拟文件系统错误，模拟 FileSystemError 或 Node 错误的 code */
+function fsError(message: string, code: string): Error {
+  return Object.assign(new Error(message), { code });
+}
+
+/**
+ * 缺项与类型不符的默认 code 与真实 file: 方案一致：前者 FileNotFound，
+ * 后者 FileNotADirectory。消息保留 Node 风格的 ENOENT / ENOTDIR 前缀，
+ * 便于测试同时断言消息与 code。
+ */
+function nodeError(
+  uri: { path: string },
+  node: VirtualEntry | undefined,
+  fallbackCode: string,
+): never {
+  const code = node?.failCode ?? fallbackCode;
+  const prefix =
+    code === "FileNotFound"
+      ? "ENOENT"
+      : code === "FileNotADirectory"
+        ? "ENOTDIR"
+        : code;
+  throw fsError(`${prefix}: ${uri.path}`, code);
 }
 
 /**
@@ -303,8 +374,8 @@ export const workspace = {
       fsStats.statCalls++;
       return trackFsCall(() => {
         const node = virtualNodes.get(uri.path);
-        if (!node || node.fail) {
-          throw new Error(`ENOENT: ${uri.path}`);
+        if (!node || node.fail || node.failCode !== undefined) {
+          return nodeError(uri, node, "FileNotFound");
         }
         return { size: node.size ?? 0, mtime: VIRTUAL_FS_MTIME };
       });
@@ -314,15 +385,40 @@ export const workspace = {
       fsStats.readDirCalls++;
       return trackFsCall((): Array<[string, number]> => {
         const node = virtualNodes.get(uri.path);
-        if (!node || node.fail) {
-          throw new Error(`ENOENT: ${uri.path}`);
+        if (!node || node.fail || node.failCode !== undefined) {
+          return nodeError(uri, node, "FileNotFound");
         }
         if (node.kind !== "dir") {
-          throw new Error(`ENOTDIR: ${uri.path}`);
+          return nodeError(uri, node, "FileNotADirectory");
         }
         return (node.children ?? []).map(
           (child) => [child.name, typeOf(child.kind)] as [string, number],
         );
+      });
+    },
+
+    async delete(
+      uri: { path: string },
+      options?: { recursive?: boolean; useTrash?: boolean },
+    ) {
+      return trackFsCall((): void => {
+        deleteCalls.push({
+          path: uri.path,
+          useTrash: options?.useTrash === true,
+        });
+        const injected = deleteErrors.get(uri.path);
+        if (injected !== undefined) {
+          throw injected;
+        }
+        if (!virtualNodes.has(uri.path)) {
+          nodeError(uri, undefined, "FileNotFound");
+        }
+        virtualNodes.delete(uri.path);
+        for (const path of [...virtualNodes.keys()]) {
+          if (path.startsWith(`${uri.path}/`)) {
+            virtualNodes.delete(path);
+          }
+        }
       });
     },
   },
@@ -422,6 +518,22 @@ export const window = {
     throw new Error(
       "createOutputChannel 未在测试桩中实现：单元测试不应调用 initLogger()",
     );
+  },
+
+  showErrorMessage(
+    message: string,
+    ..._items: string[]
+  ): Thenable<string | undefined> {
+    errorMessages.push(message);
+    return Promise.resolve(undefined);
+  },
+
+  showWarningMessage(
+    message: string,
+    ..._args: unknown[]
+  ): Thenable<string | undefined> {
+    warningMessages.push(message);
+    return Promise.resolve(warningResponse);
   },
 };
 

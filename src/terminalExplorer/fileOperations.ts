@@ -5,6 +5,10 @@ import type {
 } from "./treeDataProvider";
 import { ConfigManager } from "../config";
 import { getLogger } from "../utils/func";
+import {
+  classifyFileSystemError,
+  getErrorMessage,
+} from "../utils/fileSystemError";
 
 const log = getLogger();
 
@@ -418,7 +422,7 @@ export class FileOperationHandlers {
     // 逐个删除
     for (const item of items) {
       if (options.useTrash) {
-        await this.deleteWithTrashFallback(item);
+        await this.deleteUsingTrash(item);
       } else {
         await this.deleteDirect(item);
       }
@@ -428,35 +432,65 @@ export class FileOperationHandlers {
   }
 
   /**
-   * 尝试移至回收站，失败则询问用户是否彻底删除。
-   * 策略：不对错误类型做任何假设，任何失败都走询问流程——语言无关、API 实现无关。
+   * 尝试移至回收站。
+   * 失败时只报原始错误，不再追问是否彻底删除。
+   *
+   * 公开 API 没有“该位置不支持回收站”的专用 code：这类失败和权限不足、连接中断
+   * 一样只表现为通用错误，能区分的只有会随界面语言变化的文本。此前对任何失败都
+   * 先弹一次「是否彻底删除」，用户在无回收站的容器、WSL、只读目录上会先被问一次
+   * 再失败。现在把是否永久删除留给用户显式触发的「彻底删除」命令。
    */
-  private async deleteWithTrashFallback(
-    item: TerminalFileTreeItem,
-  ): Promise<void> {
+  private async deleteUsingTrash(item: TerminalFileTreeItem): Promise<void> {
     try {
       await vscode.workspace.fs.delete(item.uri, {
         recursive: item.isDirectory,
         useTrash: true,
       });
-    } catch {
-      // 回收站失败（任何原因），询问用户是否彻底删除
-      const permChoice = await vscode.window.showWarningMessage(
-        vscode.l10n.t(
-          "Trash is not available for {0}. Would you like to permanently delete it instead?",
-          this.getName(item),
-        ),
-        { modal: true },
-        vscode.l10n.t("Delete Permanently"),
-      );
-      if (permChoice) {
-        await this.deleteDirect(item);
-      }
+    } catch (error) {
+      this.reportDeleteFailure(item, error);
     }
   }
 
   /**
-   * 直接永久删除（不经过回收站），仅处理 IO 权限等硬错误
+   * 按错误码给出删除失败的提示；文件本身保持原样。
+   */
+  private reportDeleteFailure(
+    item: TerminalFileTreeItem,
+    error: unknown,
+  ): void {
+    const name = this.getName(item);
+    const reason = getErrorMessage(error);
+
+    switch (classifyFileSystemError(error)) {
+      // 权限不足与目标已不存在都直接报原始错误：继续追问永久删除只会再失败一次
+      case "permissionDenied":
+      case "missing":
+        vscode.window.showErrorMessage(
+          vscode.l10n.t("Failed to delete {0}: {1}", name, reason),
+        );
+        return;
+      case "unavailable":
+        vscode.window.showErrorMessage(
+          vscode.l10n.t(
+            "Failed to delete {0}: {1}. The file system is unavailable; restore the connection and try again.",
+            name,
+            reason,
+          ),
+        );
+        return;
+      default:
+        vscode.window.showErrorMessage(
+          vscode.l10n.t(
+            "Failed to delete {0}: {1}. If the trash is not supported at this location, use the Delete Permanently command instead.",
+            name,
+            reason,
+          ),
+        );
+    }
+  }
+
+  /**
+   * 直接永久删除（不经过回收站）
    */
   private async deleteDirect(item: TerminalFileTreeItem): Promise<void> {
     try {
@@ -465,10 +499,7 @@ export class FileOperationHandlers {
         useTrash: false,
       });
     } catch (error) {
-      const errMsg = error instanceof Error ? error.message : String(error);
-      vscode.window.showErrorMessage(
-        vscode.l10n.t("Failed to delete: {0}", errMsg),
-      );
+      this.reportDeleteFailure(item, error);
     }
   }
 

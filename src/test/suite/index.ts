@@ -5,7 +5,10 @@
  * 新增测试文件时在此 import 即可（node:test 在导入时注册用例）。
  */
 
+import "./calculateFolderCommand.test";
 import "./excludeMatcher.test";
+import "./fileOperations.test";
+import "./fileSystemError.test";
 import "./fileWatcher.test";
 import "./folderCalculator.test";
 import "./formatters.test";

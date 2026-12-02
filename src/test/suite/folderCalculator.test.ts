@@ -298,3 +298,73 @@ describe("重复触发不叠加", () => {
     );
   });
 });
+
+describe("进度回调", () => {
+  test("进度随已统计文件数递增，最终值与结果一致", async () => {
+    __setVirtualFs("/root", balanced(2, 4, 3));
+    const progress: Array<{ fileCount: number; folderCount: number }> = [];
+
+    const result = await FolderCalculator.calculate(
+      uri("/root"),
+      undefined,
+      (fileCount, folderCount) => {
+        progress.push({ fileCount, folderCount });
+      },
+    );
+
+    assert.ok(progress.length > 0);
+    assert.equal(progress.at(-1)?.fileCount, result.fileCount);
+    assert.equal(progress.at(-1)?.folderCount, result.folderCount);
+    for (let i = 1; i < progress.length; i++) {
+      assert.ok(progress[i].fileCount >= progress[i - 1].fileCount);
+      assert.ok(progress[i].folderCount >= progress[i - 1].folderCount);
+    }
+  });
+
+  test("取消后不再回调", async () => {
+    __setFsLatency(1);
+    __setVirtualFs("/root", balanced(3, 5, 3));
+    const source = new vscode.CancellationTokenSource();
+    let cancelled = false;
+    let callbacksAfterCancel = 0;
+
+    const settled = FolderCalculator.calculate(
+      uri("/root"),
+      source.token,
+      () => {
+        if (cancelled) {
+          callbacksAfterCancel++;
+        }
+      },
+    ).then(
+      () => ({ cancelled: false as const }),
+      () => ({ cancelled: true as const }),
+    );
+
+    await waitFor(() => fsStats.inFlight > 0);
+    cancelled = true;
+    source.cancel();
+
+    const outcome = await settled;
+    assert.equal(outcome.cancelled, true);
+    assert.equal(callbacksAfterCancel, 0);
+  });
+
+  test("回调抛错不中断计算，且随后停止回调", async () => {
+    __setVirtualFs("/root", [file("a.txt", 1), file("b.txt", 2)]);
+    let calls = 0;
+
+    const result = await FolderCalculator.calculate(
+      uri("/root"),
+      undefined,
+      () => {
+        calls++;
+        throw new Error("progress failed");
+      },
+    );
+
+    assert.equal(result.fileCount, 2);
+    assert.equal(result.totalSize, 3);
+    assert.equal(calls, 1);
+  });
+});
