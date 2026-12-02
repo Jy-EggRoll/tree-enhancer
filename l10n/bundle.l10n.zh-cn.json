@@ -40,6 +40,7 @@
   "New Folder": "新建文件夹",
   "New name is the same as the current name": "新名称与当前名称相同",
   "No .code-workspace file found in {0}.": "在 {0} 中未找到 .code-workspace 工作区文件。",
+  "Please select a file in the Terminal File Explorer first.": "请先在终端文件树中选择文件。",
   "Rename": "重命名",
   "Replace": "替换",
   "Select a workspace file to open in a new window": "选择要在新窗口中打开的工作区文件",

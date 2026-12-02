@@ -221,17 +221,13 @@ export function activate(context: vscode.ExtensionContext) {
     const openFolderInNewWindowCommand = vscode.commands.registerCommand(
       "tree-enhancer.openFolderInNewWindow",
       (treeItem?: TerminalFileTreeItem) => {
-        if (treeItem) {
-          fileOps.openFolderInNewWindow(treeItem);
-        }
+        fileOps.openFolderInNewWindow(treeItem ? [treeItem] : []);
       },
     );
     const openWorkspaceInNewWindowCommand = vscode.commands.registerCommand(
       "tree-enhancer.openWorkspaceInNewWindow",
       (treeItem?: TerminalFileTreeItem) => {
-        if (treeItem) {
-          fileOps.openWorkspaceInNewWindow(treeItem);
-        }
+        fileOps.openWorkspaceInNewWindow(treeItem ? [treeItem] : []);
       },
     );
     // 顶栏按钮：打开当前根目录（无参，内部取终端 CWD）
@@ -327,6 +323,14 @@ export function activate(context: vscode.ExtensionContext) {
         event.affectsConfiguration("files.exclude")
       ) {
         terminalTreeProvider?.onExcludeConfigChanged();
+      }
+
+      // 3b. 官方资源管理器的排序设置变化 → 刷新树，让已展开节点按新规则重排
+      if (
+        event.affectsConfiguration("explorer.sortOrder") ||
+        event.affectsConfiguration("explorer.sortOrderReverse")
+      ) {
+        terminalTreeProvider?.refresh();
       }
 
       // 4. 文件装饰相关配置（fileTemplate / imageFileTemplate /

@@ -169,3 +169,41 @@ describe("彻底删除失败", () => {
     ]);
   });
 });
+
+/**
+ * 文件操作命令在无选中项时的提示。
+ *
+ * 回归动机：命令面板与键位都能在没有选中任何节点时调用这些命令，此前它们直接
+ * 静默返回，用户会以为扩展没有响应。本文件锁死"必须给出同一条提示"的契约。
+ * 有选中项时的正常行为依赖输入框与确认对话框，不在本文件的覆盖范围内。
+ */
+
+const SELECTION_HINT =
+  "Please select a file in the Terminal File Explorer first.";
+
+const commands: Array<
+  [string, (handlers: FileOperationHandlers) => Promise<void>]
+> = [
+  ["rename", (handlers) => handlers.rename([])],
+  ["delete", (handlers) => handlers.delete([])],
+  ["deletePermanently", (handlers) => handlers.deletePermanently([])],
+  ["copyPath", (handlers) => handlers.copyPath([])],
+  ["download", (handlers) => handlers.download([])],
+  ["openFolderInNewWindow", (handlers) => handlers.openFolderInNewWindow([])],
+  [
+    "openWorkspaceInNewWindow",
+    (handlers) => handlers.openWorkspaceInNewWindow([]),
+  ],
+];
+
+describe("文件操作命令：无选中项时给出提示", () => {
+  for (const [name, invoke] of commands) {
+    test(`${name}：提示先选择文件`, async () => {
+      setup();
+
+      await invoke(createHandlers().handlers);
+
+      assert.deepEqual(__getMessages().warning, [SELECTION_HINT]);
+    });
+  }
+});

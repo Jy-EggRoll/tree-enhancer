@@ -9,6 +9,15 @@ export interface ExtensionConfig {
   largeFileThreshold: number; // 大文件识别阈值（MB/MiB），0 表示关闭
 }
 
+// 官方 explorer.sortOrder 的取值
+export type ExplorerSortOrder =
+  | "default"
+  | "mixed"
+  | "filesFirst"
+  | "type"
+  | "modified"
+  | "foldersNestsFiles";
+
 // 模板变量接口，用于替换模板中的占位符
 export interface TemplateVariables {
   name: string; // 文件/文件夹名称

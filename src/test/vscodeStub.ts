@@ -178,6 +178,61 @@ export const FileType = {
   SymbolicLink: 64,
 } as const;
 
+/**
+ * TreeItem 最小实现：只保存 getChildren 相关测试会读取的字段。
+ * 真实 TreeItem 的 label 还支持 TreeItemLabel 对象，本扩展只用字符串。
+ */
+export class TreeItem {
+  public label?: string;
+  public collapsibleState?: number;
+  public iconPath?: unknown;
+  public resourceUri?: unknown;
+  public command?: unknown;
+  public contextValue?: string;
+  public tooltip?: unknown;
+
+  constructor(label: string, collapsibleState?: number) {
+    this.label = label;
+    this.collapsibleState = collapsibleState;
+  }
+}
+
+export const TreeItemCollapsibleState = {
+  None: 0,
+  Collapsed: 1,
+  Expanded: 2,
+} as const;
+
+/** 只保留测试用到的两个内置图标标识 */
+export const ThemeIcon = {
+  File: { id: "file" },
+  Folder: { id: "folder" },
+} as const;
+
+/** EventEmitter 最小实现：够 TreeDataProvider 的刷新事件使用 */
+export class EventEmitter<T> {
+  private listeners: Array<(event: T) => void> = [];
+
+  public readonly event = (listener: (event: T) => void) => {
+    this.listeners.push(listener);
+    return {
+      dispose: () => {
+        this.listeners = this.listeners.filter((item) => item !== listener);
+      },
+    };
+  };
+
+  public fire(event: T): void {
+    for (const listener of [...this.listeners]) {
+      listener(event);
+    }
+  }
+
+  public dispose(): void {
+    this.listeners = [];
+  }
+}
+
 /** 虚拟文件系统节点类型。symlink* 用于复刻 readDirectory 返回的位掩码组合。 */
 export type VirtualKind =
   "file" | "dir" | "symlinkFile" | "symlinkDir" | "unknown";
@@ -528,6 +583,10 @@ export const window = {
     return Promise.resolve(undefined);
   },
 
+  /**
+   * 记录警告消息并返回注入的选择结果，用于覆盖确认对话框的
+   * 「确认」与「取消」两条路径。未注入时返回 undefined，等价于用户未选择按钮。
+   */
   showWarningMessage(
     message: string,
     ..._args: unknown[]

@@ -103,10 +103,10 @@ export class FileOperationHandlers {
    * 重命名文件或文件夹（仅处理第一个选中的项）
    */
   public async rename(items: TerminalFileTreeItem[]): Promise<void> {
-    const treeItem = items[0];
-    if (!treeItem) {
+    if (!this.ensureSelection(items)) {
       return;
     }
+    const treeItem = items[0];
     const oldName = this.getName(treeItem);
     const newName = await this.showNameInputBox({
       title: vscode.l10n.t("Rename"),
@@ -158,6 +158,9 @@ export class FileOperationHandlers {
    * 支持多选批量删除。
    */
   public async delete(items: TerminalFileTreeItem[]): Promise<void> {
+    if (!this.ensureSelection(items)) {
+      return;
+    }
     const confirmDelete = ConfigManager.getExplorerConfirmDelete();
 
     await this.doDelete(items, {
@@ -173,6 +176,9 @@ export class FileOperationHandlers {
    * 支持多选批量删除。
    */
   public async deletePermanently(items: TerminalFileTreeItem[]): Promise<void> {
+    if (!this.ensureSelection(items)) {
+      return;
+    }
     await this.doDelete(items, {
       useTrash: false,
       confirmMessage: vscode.l10n.t("Delete Permanently"),
@@ -193,7 +199,7 @@ export class FileOperationHandlers {
    *  - 多选时逐个弹窗，用户取消一个则取消剩余
    */
   public async download(items: TerminalFileTreeItem[]): Promise<void> {
-    if (items.length === 0) {
+    if (!this.ensureSelection(items)) {
       return;
     }
 
@@ -247,8 +253,12 @@ export class FileOperationHandlers {
    * 远程环境下传入的 uri 为 vscode-remote://，会在新窗口以远程宿主打开。
    */
   public async openFolderInNewWindow(
-    item: TerminalFileTreeItem,
+    items: TerminalFileTreeItem[],
   ): Promise<void> {
+    if (!this.ensureSelection(items)) {
+      return;
+    }
+    const item = items[0];
     if (!item.isDirectory) {
       return;
     }
@@ -281,8 +291,12 @@ export class FileOperationHandlers {
    * 打开方式与 openFolderInNewWindow 相同（vscode.openFolder 支持 workspace 文件 URI）。
    */
   public async openWorkspaceInNewWindow(
-    item: TerminalFileTreeItem,
+    items: TerminalFileTreeItem[],
   ): Promise<void> {
+    if (!this.ensureSelection(items)) {
+      return;
+    }
+    const item = items[0];
     if (!item.isDirectory) {
       return;
     }
@@ -350,7 +364,7 @@ export class FileOperationHandlers {
    * 支持多选（; 分隔），是否加双引号由 tree-enhancer.terminalExplorer.copyPathQuote 控制。
    */
   public async copyPath(items: TerminalFileTreeItem[]): Promise<void> {
-    if (items.length === 0) {
+    if (!this.ensureSelection(items)) {
       return;
     }
     const quote = ConfigManager.getCopyPathQuote();
@@ -367,6 +381,23 @@ export class FileOperationHandlers {
   // -----------------------------------------------------------------
   // 私有方法
   // -----------------------------------------------------------------
+
+  /**
+   * 无选中项时提示用户并返回 false。
+   * 命令面板与键位都能在没有选中任何节点时触发这些命令，静默返回会让用户
+   * 以为扩展没有响应；右键菜单与标题栏按钮的调用点则不受影响。
+   */
+  private ensureSelection(items: TerminalFileTreeItem[]): boolean {
+    if (items.length > 0) {
+      return true;
+    }
+    void vscode.window.showWarningMessage(
+      vscode.l10n.t(
+        "Please select a file in the Terminal File Explorer first.",
+      ),
+    );
+    return false;
+  }
 
   /**
    * 获取父目录 URI。
@@ -394,10 +425,6 @@ export class FileOperationHandlers {
       skipConfirmation: boolean;
     },
   ): Promise<void> {
-    if (items.length === 0) {
-      return;
-    }
-
     // 尊重用户配置：不提示时直接执行，否则弹出确认对话框
     if (!options.skipConfirmation) {
       const names = items.map((item) => this.getName(item));

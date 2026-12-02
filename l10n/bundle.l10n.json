@@ -40,6 +40,7 @@
   "New Folder": "New Folder",
   "New name is the same as the current name": "New name is the same as the current name",
   "No .code-workspace file found in {0}.": "No .code-workspace file found in {0}.",
+  "Please select a file in the Terminal File Explorer first.": "Please select a file in the Terminal File Explorer first.",
   "Rename": "Rename",
   "Replace": "Replace",
   "Select a workspace file to open in a new window": "Select a workspace file to open in a new window",

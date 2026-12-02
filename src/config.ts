@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { ExtensionConfig } from "./types";
+import { ExtensionConfig, ExplorerSortOrder } from "./types";
 
 /**
  * 配置管理器类，提供统一的配置访问接口。
@@ -143,7 +143,7 @@ export class ConfigManager {
   }
 
   // ===== 官方 explorer 设置 =====
-  // 删除、拖放的交互与官方资源管理器保持一致，因此读取官方设置而不是自建同名开关。
+  // 删除、拖放与排序的行为跟官方资源管理器一致，因此读取官方设置而不是自建同名开关。
   // 集中在此声明，便于看清本扩展依赖了哪些官方设置。
 
   /**
@@ -173,5 +173,20 @@ export class ConfigManager {
    */
   public static getExplorerEnableDragAndDrop(): boolean {
     return this.getExplorerValue<boolean>("enableDragAndDrop", true);
+  }
+
+  /**
+   * 官方 explorer.sortOrder：目录与文件的排序方式。
+   * 未实现的取值（type / modified / foldersNestsFiles）由排序层回退到 default。
+   */
+  public static getExplorerSortOrder(): ExplorerSortOrder {
+    return this.getExplorerValue<ExplorerSortOrder>("sortOrder", "default");
+  }
+
+  /**
+   * 官方 explorer.sortOrderReverse：是否反转排序结果
+   */
+  public static getExplorerSortOrderReverse(): boolean {
+    return this.getExplorerValue<boolean>("sortOrderReverse", false);
   }
 }

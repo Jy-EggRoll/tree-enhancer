@@ -14,58 +14,70 @@
   "contributes": {
     "commands": [
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.calculateFolder",
         "title": "%description.calculateFolder%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.copyPath",
         "icon": "$(copy)",
         "title": "%description.terminalExplorer.copyPath%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.newFile",
         "icon": "$(new-file)",
         "title": "%description.terminalExplorer.newFile%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.newFolder",
         "icon": "$(new-folder)",
         "title": "%description.terminalExplorer.newFolder%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.rename",
         "icon": "$(edit)",
         "title": "%description.terminalExplorer.rename%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.deleteFile",
         "icon": "$(trash)",
         "title": "%description.terminalExplorer.delete%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.deletePermanently",
         "icon": "$(trash)",
         "title": "%description.terminalExplorer.deletePermanently%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.download",
         "icon": "$(cloud-download)",
         "title": "%description.terminalExplorer.download%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.openFolderInNewWindow",
         "title": "%description.terminalExplorer.openFolderInNewWindow%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.openCurrentFolder",
         "icon": "$(folder-opened)",
         "title": "%description.terminalExplorer.openCurrentFolder%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.openWorkspaceInNewWindow",
         "title": "%description.terminalExplorer.openWorkspaceInNewWindow%"
       },
       {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.refreshTerminalExplorer",
         "icon": "$(refresh)",
         "title": "%description.terminalExplorer.refresh%"
@@ -155,6 +167,25 @@
       },
       "title": "Tree Enhancer"
     },
+    "keybindings": [
+      {
+        "command": "tree-enhancer.rename",
+        "key": "f2",
+        "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
+      },
+      {
+        "command": "tree-enhancer.deleteFile",
+        "key": "delete",
+        "mac": "cmd+backspace",
+        "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
+      },
+      {
+        "command": "tree-enhancer.copyPath",
+        "key": "ctrl+shift+c",
+        "mac": "cmd+shift+c",
+        "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
+      }
+    ],
     "menus": {
       "explorer/context": [
         {

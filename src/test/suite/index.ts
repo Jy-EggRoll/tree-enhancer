@@ -6,6 +6,7 @@
  */
 
 import "./calculateFolderCommand.test";
+import "./entrySorting.test";
 import "./excludeMatcher.test";
 import "./fileOperations.test";
 import "./fileSystemError.test";
@@ -13,3 +14,4 @@ import "./fileWatcher.test";
 import "./folderCalculator.test";
 import "./formatters.test";
 import "./gitRepositoryFollow.test";
+import "./treeDataProvider.test";

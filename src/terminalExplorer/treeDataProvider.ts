@@ -4,6 +4,7 @@ import {
   isExcludedByConfig,
   readExcludePatterns,
 } from "../utils/excludeMatcher";
+import { sortEntries } from "./entrySorting";
 
 /**
  * 终端文件树节点，复用 VSCode 内置 ThemeIcon 以保持与原生文件浏览器一致的视觉风格。
@@ -143,6 +144,7 @@ export class TerminalFileTreeProvider
    * 获取子节点。根节点（element 为 undefined）返回 CWD 下的内容，
    * 其他节点返回对应目录下的内容。
    * readDirectory 对符号链接返回 目标类型|SymbolicLink 的位掩码，故目录判断改用位运算而非 ===，避免符号链接目录（Directory|SymbolicLink=66）被误判。
+   * 排序交给 entrySorting，读取的是官方 explorer.sortOrder，使本树与资源管理器一致。
    */
   public async getChildren(
     element?: TerminalFileTreeItem,
@@ -153,24 +155,25 @@ export class TerminalFileTreeProvider
     }
 
     try {
-      const entries = await vscode.workspace.fs.readDirectory(dirUri);
-      const items = entries.map(([name, type]) => {
+      const dirents = await vscode.workspace.fs.readDirectory(dirUri);
+      const entries = dirents.map(([name, type]) => {
         const uri = vscode.Uri.joinPath(dirUri, name);
-        const isDirectory = (type & vscode.FileType.Directory) !== 0;
-        return new TerminalFileTreeItem(uri, isDirectory);
+        return {
+          name,
+          uri,
+          isDirectory: (type & vscode.FileType.Directory) !== 0,
+        };
       });
 
-      return (
-        items
-          // 隐藏被 files.exclude 排除的条目（仅当 hideExcluded 开关开启时）
-          .filter((item) => !this.isExcluded(item.uri))
-          .sort((a, b) => {
-            // 目录优先，同类型按名称字母序排列
-            if (a.isDirectory !== b.isDirectory) {
-              return a.isDirectory ? -1 : 1;
-            }
-            return (a.label as string).localeCompare(b.label as string);
-          })
+      return sortEntries(
+        // 隐藏被 files.exclude 排除的条目（仅当 hideExcluded 开关开启时）
+        entries.filter((entry) => !this.isExcluded(entry.uri)),
+        {
+          sortOrder: ConfigManager.getExplorerSortOrder(),
+          reverse: ConfigManager.getExplorerSortOrderReverse(),
+        },
+      ).map(
+        ({ uri, isDirectory }) => new TerminalFileTreeItem(uri, isDirectory),
       );
     } catch {
       // 权限不足或目录不可达时静默返回空数组
