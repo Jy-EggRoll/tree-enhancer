@@ -246,8 +246,6 @@ export interface VirtualEntry {
   children?: VirtualEntry[];
   /** 该条目在 stat / readDirectory 时抛错，用于覆盖容错分支 */
   fail?: boolean;
-  /** 与 fail 搭配的错误 code，用于覆盖按 code 分支的逻辑 */
-  failCode?: string;
 }
 
 /** 虚拟文件系统按绝对路径索引 */
@@ -340,29 +338,15 @@ async function fsDelay(): Promise<void> {
   }
 }
 
-/** 构造带 code 的虚拟文件系统错误，模拟 FileSystemError 或 Node 错误的 code */
-function fsError(message: string, code: string): Error {
-  return Object.assign(new Error(message), { code });
-}
-
 /**
- * 缺项与类型不符的默认 code 与真实 file: 方案一致：前者 FileNotFound，
- * 后者 FileNotADirectory。消息保留 Node 风格的 ENOENT / ENOTDIR 前缀，
- * 便于测试同时断言消息与 code。
+ * 抛出 Node 风格的错误文本，与真实 file: 方案一致：
+ * 缺项为 ENOENT，类型不符为 ENOTDIR。
  */
-function nodeError(
+function throwNodeError(
   uri: { path: string },
-  node: VirtualEntry | undefined,
-  fallbackCode: string,
+  code: "ENOENT" | "ENOTDIR",
 ): never {
-  const code = node?.failCode ?? fallbackCode;
-  const prefix =
-    code === "FileNotFound"
-      ? "ENOENT"
-      : code === "FileNotADirectory"
-        ? "ENOTDIR"
-        : code;
-  throw fsError(`${prefix}: ${uri.path}`, code);
+  throw new Error(`${code}: ${uri.path}`);
 }
 
 /**
@@ -429,8 +413,8 @@ export const workspace = {
       fsStats.statCalls++;
       return trackFsCall(() => {
         const node = virtualNodes.get(uri.path);
-        if (!node || node.fail || node.failCode !== undefined) {
-          return nodeError(uri, node, "FileNotFound");
+        if (!node || node.fail) {
+          return throwNodeError(uri, "ENOENT");
         }
         return { size: node.size ?? 0, mtime: VIRTUAL_FS_MTIME };
       });
@@ -440,11 +424,11 @@ export const workspace = {
       fsStats.readDirCalls++;
       return trackFsCall((): Array<[string, number]> => {
         const node = virtualNodes.get(uri.path);
-        if (!node || node.fail || node.failCode !== undefined) {
-          return nodeError(uri, node, "FileNotFound");
+        if (!node || node.fail) {
+          return throwNodeError(uri, "ENOENT");
         }
         if (node.kind !== "dir") {
-          return nodeError(uri, node, "FileNotADirectory");
+          return throwNodeError(uri, "ENOTDIR");
         }
         return (node.children ?? []).map(
           (child) => [child.name, typeOf(child.kind)] as [string, number],
@@ -466,7 +450,7 @@ export const workspace = {
           throw injected;
         }
         if (!virtualNodes.has(uri.path)) {
-          nodeError(uri, undefined, "FileNotFound");
+          throwNodeError(uri, "ENOENT");
         }
         virtualNodes.delete(uri.path);
         for (const path of [...virtualNodes.keys()]) {

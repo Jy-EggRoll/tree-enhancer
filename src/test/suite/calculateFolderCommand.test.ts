@@ -65,54 +65,17 @@ const files = (count: number): VirtualEntry[] =>
 beforeEach(() => __reset());
 
 describe("计算失败提示", () => {
-  test("权限不足：说明原因与下一步", async () => {
-    __setVirtualFs("/root", [], { failCode: "NoPermissions" });
+  test("失败时只提示一句原始原因，并隐藏状态栏", async () => {
+    __setVirtualFs("/root", [], { fail: true });
     const { calls, state, manager } = createStatusBar();
 
     await new CalculateFolderCommand(manager).execute(vscode.Uri.file("/root"));
 
     const { error, warning } = __getMessages();
-    assert.equal(error.length, 1);
-    assert.match(error[0], /Cannot read \/root: permission denied/);
-    assert.match(error[0], /Check the folder's permissions/);
+    assert.deepEqual(error, ["Calculation failed: ENOENT: /root"]);
     assert.equal(warning.length, 0);
     assert.equal(state.hidden, 1);
     assert.deepEqual(calls, [{ folderName: "root", fileCount: 0 }]);
-  });
-
-  test("目录不存在：提示已不存在或不是文件夹", async () => {
-    __setVirtualFs("/root", [], { failCode: "FileNotFound" });
-    const { manager } = createStatusBar();
-
-    await new CalculateFolderCommand(manager).execute(vscode.Uri.file("/root"));
-
-    const { error } = __getMessages();
-    assert.equal(error.length, 1);
-    assert.match(error[0], /no longer exists or is no longer a folder/);
-  });
-
-  test("文件系统不可用：提示检查远程连接", async () => {
-    __setVirtualFs("/root", [], { failCode: "Unavailable" });
-    const { manager } = createStatusBar();
-
-    await new CalculateFolderCommand(manager).execute(vscode.Uri.file("/root"));
-
-    const { error } = __getMessages();
-    assert.equal(error.length, 1);
-    assert.match(error[0], /file system is unavailable/);
-    assert.match(error[0], /remote connection/);
-  });
-
-  test("其他错误：报原始错误并指向输出日志", async () => {
-    __setVirtualFs("/root", [], { failCode: "EIO" });
-    const { manager } = createStatusBar();
-
-    await new CalculateFolderCommand(manager).execute(vscode.Uri.file("/root"));
-
-    const { error } = __getMessages();
-    assert.equal(error.length, 1);
-    assert.match(error[0], /Failed to calculate \/root: EIO/);
-    assert.match(error[0], /output log/);
   });
 
   test("用户取消时不报错", async () => {

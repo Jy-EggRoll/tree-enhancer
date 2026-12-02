@@ -4,11 +4,7 @@ import type {
   TerminalFileTreeProvider,
 } from "./treeDataProvider";
 import { ConfigManager } from "../config";
-import { getLogger } from "../utils/func";
-import {
-  classifyFileSystemError,
-  getErrorMessage,
-} from "../utils/fileSystemError";
+import { getErrorMessage, getLogger } from "../utils/func";
 
 const log = getLogger();
 
@@ -479,41 +475,18 @@ export class FileOperationHandlers {
   }
 
   /**
-   * 按错误码给出删除失败的提示；文件本身保持原样。
+   * 报告删除失败：界面只给一句原始原因，文件本身保持原样。
    */
   private reportDeleteFailure(
     item: TerminalFileTreeItem,
     error: unknown,
   ): void {
-    const name = this.getName(item);
     const reason = getErrorMessage(error);
-
-    switch (classifyFileSystemError(error)) {
-      // 权限不足与目标已不存在都直接报原始错误：继续追问永久删除只会再失败一次
-      case "permissionDenied":
-      case "missing":
-        vscode.window.showErrorMessage(
-          vscode.l10n.t("Failed to delete {0}: {1}", name, reason),
-        );
-        return;
-      case "unavailable":
-        vscode.window.showErrorMessage(
-          vscode.l10n.t(
-            "Failed to delete {0}: {1}. The file system is unavailable; restore the connection and try again.",
-            name,
-            reason,
-          ),
-        );
-        return;
-      default:
-        vscode.window.showErrorMessage(
-          vscode.l10n.t(
-            "Failed to delete {0}: {1}. If the trash is not supported at this location, use the Delete Permanently command instead.",
-            name,
-            reason,
-          ),
-        );
-    }
+    log.error(
+      `[File Operations] Failed to delete ${this.getName(item)}:`,
+      error,
+    );
+    vscode.window.showErrorMessage(vscode.l10n.t("Delete failed: {0}", reason));
   }
 
   /**

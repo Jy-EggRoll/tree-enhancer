@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
-import { getLogger } from "../utils/func";
-import { getErrorMessage } from "../utils/fileSystemError";
+import { getErrorMessage, getLogger } from "../utils/func";
 
 const log = getLogger();
 import { FolderCalculationResult } from "../types";
