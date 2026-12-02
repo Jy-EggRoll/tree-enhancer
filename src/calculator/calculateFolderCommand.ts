@@ -180,7 +180,7 @@ export class CalculateFolderCommand {
 
   /**
    * 配置热加载后重新渲染当前结果显示（若存在）。
-   * 由 extension.ts 集中式配置监听在 statusBarTemplate / fileSizeBase 变化时调用，
+   * 由 extension.ts 集中式配置监听在 statusBar.template / fileSizeBase 变化时调用，
    * 使正在显示的结果立即按最新模板刷新，无需重启或重新计算。
    */
   public refreshDisplay(): void {

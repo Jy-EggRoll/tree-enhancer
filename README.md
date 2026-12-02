@@ -35,7 +35,7 @@
   ![计算结果](https://raw.githubusercontent.com/Jy-EggRoll/tree-enhancer/refs/heads/main/readme-img/计算结果.png)
   ![关闭方式](https://raw.githubusercontent.com/Jy-EggRoll/tree-enhancer/refs/heads/main/readme-img/关闭方式.png)
 
-- 文件信息即时显示：打开或切换文件时，状态栏自动显示文件名、大小和修改时间（默认显示 10 秒，可通过点击关闭，设置中可调节显示时长）。文件内容变更时，信息自动刷新并重置计时。关闭所有编辑器时，信息随之自动隐藏。可在设置中通过 `tree-enhancer.fileInfo.enabled` 独立开启或关闭此功能（默认关闭，需要时请在设置中开启）。
+- 文件信息即时显示：打开或切换文件时，状态栏自动显示文件名、大小和修改时间（默认显示 10 秒，可通过点击关闭，设置中可调节显示时长）。文件内容变更时，信息自动刷新并重置计时。关闭所有编辑器时，信息随之自动隐藏。可在设置中通过 `tree-enhancer.statusBar.fileInfoEnabled` 独立开启或关闭此功能（默认关闭，需要时请在设置中开启）。
 
 - 大文件标注：对于大文件，会用类似 Git 扩展的样式进行标识（追加一个 L 标志，可以和 Git 标志共存），方便用户识别，和 Git 的集成性非常好。假如您的工作区是 Git 仓库，这将有效提示用户，避免误提交大文件。纵使您不使用 Git 仓库，该标识也有助于您识别大文件。默认显示 L 的阈值是 10 MB/MiB，可以在设置中调整。
 
@@ -46,22 +46,23 @@
 
 您可以在 VSCode 的设置中搜索 `tree-enhancer` 来定位到本扩展的配置选项，也可直接编辑 `settings.json`。
 
+> **配置键变更**：本次更新重命名了部分配置键，旧键不再生效，请在 `settings.json` 中改用新键：`tree-enhancer.folderCalculator.statusBarTemplate` → `tree-enhancer.statusBar.template`、`tree-enhancer.folderCalculator.dismissDelay` → `tree-enhancer.statusBar.dismissDelay`、`tree-enhancer.fileInfo.enabled` → `tree-enhancer.statusBar.fileInfoEnabled`、`tree-enhancer.terminalExplorer.followExcludes` → `tree-enhancer.terminalExplorer.hideExcluded`。`tree-enhancer.imageResolutionTemplate` 已删除，`{resolution}` 固定显示为「宽 × 高」。
+
 | 配置项                                               | 默认值                | 说明                                                                                                                              |
 | ---------------------------------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `tree-enhancer.terminalExplorer.enabled`             | `true`                | 是否启用终端文件浏览器视图                                                                                                        |
-| `tree-enhancer.terminalExplorer.followExcludes`      | `false`               | 终端文件浏览器是否遵循 `files.exclude` 排除规则。关闭时显示终端工作目录下所有文件（含被排除项，如 `.git`）                        |
+| `tree-enhancer.terminalExplorer.hideExcluded`        | `false`               | 终端文件浏览器是否隐藏 `files.exclude` 命中的条目。关闭时显示终端工作目录下所有文件（含被排除项，如 `.git`）                      |
 | `tree-enhancer.terminalExplorer.copyPathQuote`       | `true`                | 复制路径时是否用双引号包裹。关闭时路径不带引号直接复制，多条时以 `;` 分隔                                                         |
 | `tree-enhancer.terminalExplorer.followGitRepository` | `true`                | 终端进入 Git 仓库时是否让内置 Git 注册该仓库。工作区之外的仓库不在内置 Git 的自动发现范围内，开启后可省去"先打开仓库内文件"这一步 |
-| `tree-enhancer.fileInfo.enabled`                     | `false`               | 打开或切换文件时是否在状态栏自动显示文件信息（默认关闭，需显式开启）                                                              |
 | `tree-enhancer.fileSizeBase`                         | `1000`                | 文件大小计算基底。`1000`（十进制，KB/MB/GB）或 `1024`（二进制，KiB/MiB/GiB）                                                      |
 | `tree-enhancer.fileTemplate`                         | 详情模板              | 文件悬浮提示的显示模板，支持 `{name}`、`{size}`、`{rawSize}`、`{modifiedTime}` 占位符                                             |
 | `tree-enhancer.imageFileTemplate`                    | 详情模板              | 图片悬浮提示的显示模板，额外支持 `{resolution}`、`{width}`、`{height}` 占位符                                                     |
-| `tree-enhancer.imageResolutionTemplate`              | 分辨率模板            | 图片分辨率信息的显示模板，支持 `{width}`、`{height}` 占位符                                                                       |
 | `tree-enhancer.dateTimeFormat`                       | `YYYY-MM-DD HH:mm:ss` | 日期时间显示格式，支持 `YYYY`、`MM`、`DD`、`HH`、`mm`、`ss` 占位符                                                                |
 | `tree-enhancer.startupDelay`                         | `0`                   | 扩展启动后的延迟工作时间（秒），用于错峰计算                                                                                      |
 | `tree-enhancer.largeFileThreshold`                   | `10`                  | 大文件识别阈值（单位随 `fileSizeBase`）。超过该大小显示 L 标识，设为 `0` 关闭                                                     |
-| `tree-enhancer.folderCalculator.dismissDelay`        | `10`                  | 文件夹大小计算结果在状态栏自动消失的延迟时间（秒），设为 `0` 不自动消失                                                           |
-| `tree-enhancer.folderCalculator.statusBarTemplate`   | 默认模板              | 文件夹计算结果在状态栏的显示模板，支持 `{folderName}`、`{totalSize}`、`{fileCount}`、`{folderCount}`、`{modifiedTime}` 占位符     |
+| `tree-enhancer.statusBar.fileInfoEnabled`            | `false`               | 打开或切换文件时是否在状态栏自动显示文件信息（默认关闭，需显式开启）                                                              |
+| `tree-enhancer.statusBar.dismissDelay`               | `10`                  | 文件夹大小计算结果在状态栏自动消失的延迟时间（秒），设为 `0` 不自动消失                                                           |
+| `tree-enhancer.statusBar.template`                   | 默认模板              | 文件夹计算结果在状态栏的显示模板，支持 `{folderName}`、`{totalSize}`、`{fileCount}`、`{folderCount}`、`{modifiedTime}` 占位符     |
 
 ## 贡献与本地化
 
@@ -125,7 +126,7 @@
   ![Calculation Result](https://raw.githubusercontent.com/Jy-EggRoll/tree-enhancer/refs/heads/main/readme-img/计算结果.png)
   ![Closure Method](https://raw.githubusercontent.com/Jy-EggRoll/tree-enhancer/refs/heads/main/readme-img/关闭方式.png)
 
-- Instant File Info: When opening or switching files, the status bar instantly displays the file name, size, and modification time (shown for 10 seconds by default, can be closed by clicking, duration adjustable in settings). The info refreshes automatically when the file content changes and the timer resets. When all editors are closed, the info hides automatically. Can be independently enabled/disabled via `tree-enhancer.fileInfo.enabled` in settings (off by default, enable it in settings if needed).
+- Instant File Info: When opening or switching files, the status bar instantly displays the file name, size, and modification time (shown for 10 seconds by default, can be closed by clicking, duration adjustable in settings). The info refreshes automatically when the file content changes and the timer resets. When all editors are closed, the info hides automatically. Can be independently enabled/disabled via `tree-enhancer.statusBar.fileInfoEnabled` in settings (off by default, enable it in settings if needed).
 
 - Large File Marking: Large files are identified in a style similar to Git extensions (an "L" flag is appended, which can coexist with Git flags), making it easy for users to recognize them with excellent Git integration. If your workspace is a Git repository, this will effectively remind you to avoid accidentally committing large files. Even if you do not use a Git repository, this flag still helps you identify large files. The default threshold for displaying the "L" flag is 10 MB/MiB, which can be adjusted in settings.
 
@@ -136,22 +137,23 @@
 
 You can search for `tree-enhancer` in VSCode Settings to locate the configuration options of this extension, or edit `settings.json` directly.
 
+> **Configuration key changes**: Several settings were renamed and the old keys no longer work; update `settings.json` to the new keys: `tree-enhancer.folderCalculator.statusBarTemplate` → `tree-enhancer.statusBar.template`, `tree-enhancer.folderCalculator.dismissDelay` → `tree-enhancer.statusBar.dismissDelay`, `tree-enhancer.fileInfo.enabled` → `tree-enhancer.statusBar.fileInfoEnabled`, `tree-enhancer.terminalExplorer.followExcludes` → `tree-enhancer.terminalExplorer.hideExcluded`. `tree-enhancer.imageResolutionTemplate` has been removed; `{resolution}` is always rendered as "width × height".
+
 | Config Key                                           | Default               | Description                                                                                                                                                                                                                                       |
 | ---------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tree-enhancer.terminalExplorer.enabled`             | `true`                | Whether the Terminal File Explorer view is enabled                                                                                                                                                                                                |
-| `tree-enhancer.terminalExplorer.followExcludes`      | `false`               | Whether the Terminal File Explorer respects `files.exclude` patterns. When disabled, all files under the terminal's working directory are shown (including excluded ones such as `.git`)                                                          |
+| `tree-enhancer.terminalExplorer.hideExcluded`        | `false`               | Whether the Terminal File Explorer hides entries matching `files.exclude`. When disabled, all files under the terminal's working directory are shown (including excluded ones such as `.git`)                                                     |
 | `tree-enhancer.terminalExplorer.copyPathQuote`       | `true`                | Whether copied paths are wrapped in double quotes. When disabled, paths are copied without quotes and multiple paths are separated by `;`                                                                                                         |
 | `tree-enhancer.terminalExplorer.followGitRepository` | `true`                | Whether the built-in Git extension registers the repository the terminal enters. Repositories outside the workspace are not auto-detected by the built-in Git extension, so enabling this saves having to open a file inside the repository first |
-| `tree-enhancer.fileInfo.enabled`                     | `false`               | Whether to automatically show file info in the status bar when opening or switching files (off by default; enable explicitly in settings)                                                                                                         |
 | `tree-enhancer.fileSizeBase`                         | `1000`                | File size calculation base. `1000` (decimal, KB/MB/GB) or `1024` (binary, KiB/MiB/GiB)                                                                                                                                                            |
 | `tree-enhancer.fileTemplate`                         | Detail template       | Display template for file hover tooltips, supporting `{name}`, `{size}`, `{rawSize}`, `{modifiedTime}` placeholders                                                                                                                               |
 | `tree-enhancer.imageFileTemplate`                    | Detail template       | Display template for image hover tooltips, additionally supporting `{resolution}`, `{width}`, `{height}` placeholders                                                                                                                             |
-| `tree-enhancer.imageResolutionTemplate`              | Resolution template   | Display template for image resolution, supporting `{width}`, `{height}` placeholders                                                                                                                                                              |
 | `tree-enhancer.dateTimeFormat`                       | `YYYY-MM-DD HH:mm:ss` | Date and time display format, supporting `YYYY`, `MM`, `DD`, `HH`, `mm`, `ss` placeholders                                                                                                                                                        |
 | `tree-enhancer.startupDelay`                         | `0`                   | Delay (in seconds) before the extension starts working after VSCode startup                                                                                                                                                                       |
 | `tree-enhancer.largeFileThreshold`                   | `10`                  | Large file recognition threshold (unit follows `fileSizeBase`). Files exceeding this size show the L flag; set to `0` to disable                                                                                                                  |
-| `tree-enhancer.folderCalculator.dismissDelay`        | `10`                  | Delay (in seconds) before the folder calculation result automatically disappears from the status bar; set to `0` to keep it until closed manually                                                                                                 |
-| `tree-enhancer.folderCalculator.statusBarTemplate`   | Default template      | Display template for folder calculation results in the status bar, supporting `{folderName}`, `{totalSize}`, `{fileCount}`, `{folderCount}`, `{modifiedTime}` placeholders                                                                        |
+| `tree-enhancer.statusBar.fileInfoEnabled`            | `false`               | Whether to automatically show file info in the status bar when opening or switching files (off by default; enable explicitly in settings)                                                                                                         |
+| `tree-enhancer.statusBar.dismissDelay`               | `10`                  | Delay (in seconds) before the folder calculation result automatically disappears from the status bar; set to `0` to keep it until closed manually                                                                                                 |
+| `tree-enhancer.statusBar.template`                   | Default template      | Display template for folder calculation results in the status bar, supporting `{folderName}`, `{totalSize}`, `{fileCount}`, `{folderCount}`, `{modifiedTime}` placeholders                                                                        |
 
 ## Contribution and Localization
 

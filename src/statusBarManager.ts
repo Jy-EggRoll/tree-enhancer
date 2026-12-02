@@ -84,7 +84,7 @@ export class StatusBarManager implements vscode.Disposable {
   /**
    * 配置变化后由集中式配置监听调用：
    * 若当前正在显示需要自动消失的内容（文件信息/文件夹结果），
-   * 按最新 dismissDelay 重新调度，使 dismissDelay 修改即时生效。
+   * 按最新 statusBar.dismissDelay 重新调度，使其修改即时生效。
    * 计算中/未显示时不做任何事。
    */
   public restartDismissTimer(): void {

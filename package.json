@@ -78,11 +78,6 @@
           "description": "%description.dateTimeFormat%",
           "type": "string"
         },
-        "tree-enhancer.fileInfo.enabled": {
-          "default": false,
-          "description": "%description.fileInfo.enabled%",
-          "type": "boolean"
-        },
         "tree-enhancer.fileSizeBase": {
           "default": 1000,
           "description": "%description.fileSizeBase%",
@@ -99,29 +94,12 @@
           "description": "%description.fileTemplate%",
           "type": "object"
         },
-        "tree-enhancer.folderCalculator.dismissDelay": {
-          "default": 10,
-          "description": "%description.folderCalculator.dismissDelay%",
-          "maximum": 3600,
-          "minimum": 0,
-          "type": "number"
-        },
-        "tree-enhancer.folderCalculator.statusBarTemplate": {
-          "default": "%default.folderCalculator.statusBarTemplate%",
-          "description": "%description.folderCalculator.statusBarTemplate%",
-          "type": "string"
-        },
         "tree-enhancer.imageFileTemplate": {
           "default": {
             "imageFileString": "%default.imageFileTemplate%"
           },
           "description": "%description.imageFileTemplate%",
           "type": "object"
-        },
-        "tree-enhancer.imageResolutionTemplate": {
-          "default": "%default.imageResolutionTemplate%",
-          "description": "%description.imageResolutionTemplate%",
-          "type": "string"
         },
         "tree-enhancer.largeFileThreshold": {
           "default": 10,
@@ -137,14 +115,31 @@
           "minimum": 0,
           "type": "number"
         },
+        "tree-enhancer.statusBar.dismissDelay": {
+          "default": 10,
+          "description": "%description.statusBar.dismissDelay%",
+          "maximum": 3600,
+          "minimum": 0,
+          "type": "number"
+        },
+        "tree-enhancer.statusBar.fileInfoEnabled": {
+          "default": false,
+          "description": "%description.statusBar.fileInfoEnabled%",
+          "type": "boolean"
+        },
+        "tree-enhancer.statusBar.template": {
+          "default": "%default.statusBar.template%",
+          "description": "%description.statusBar.template%",
+          "type": "string"
+        },
+        "tree-enhancer.terminalExplorer.copyPathQuote": {
+          "default": true,
+          "description": "%description.terminalExplorer.copyPathQuote%",
+          "type": "boolean"
+        },
         "tree-enhancer.terminalExplorer.enabled": {
           "default": true,
           "description": "%description.terminalExplorer.enabled%",
-          "type": "boolean"
-        },
-        "tree-enhancer.terminalExplorer.followExcludes": {
-          "default": false,
-          "description": "%description.terminalExplorer.followExcludes%",
           "type": "boolean"
         },
         "tree-enhancer.terminalExplorer.followGitRepository": {
@@ -152,9 +147,9 @@
           "description": "%description.terminalExplorer.followGitRepository%",
           "type": "boolean"
         },
-        "tree-enhancer.terminalExplorer.copyPathQuote": {
-          "default": true,
-          "description": "%description.terminalExplorer.copyPathQuote%",
+        "tree-enhancer.terminalExplorer.hideExcluded": {
+          "default": false,
+          "description": "%description.terminalExplorer.hideExcluded%",
           "type": "boolean"
         }
       },

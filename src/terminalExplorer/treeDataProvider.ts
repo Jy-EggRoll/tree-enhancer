@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { ConfigManager } from "../config";
 import {
   isExcludedByConfig,
   readExcludePatterns,
@@ -59,8 +60,8 @@ export class TerminalFileTreeProvider
 
   private _cwd?: vscode.Uri;
 
-  /** 是否遵循 files.exclude（由 tree-enhancer.terminalExplorer.followExcludes 控制） */
-  private followExcludes: boolean = false;
+  /** 是否隐藏被 files.exclude 排除的条目（由 tree-enhancer.terminalExplorer.hideExcluded 控制） */
+  private hideExcluded: boolean = false;
 
   /** 已启用的 files.exclude 模式（与官方资源管理器显示规则一致） */
   private excludePatterns: string[] = [];
@@ -70,15 +71,13 @@ export class TerminalFileTreeProvider
   }
 
   /**
-   * 加载 followExcludes 开关与 files.exclude 配置。
+   * 加载隐藏排除项的开关与 files.exclude 配置。
    * 开关关闭时不加载排除模式（树显示全部内容）。
    */
   private reloadExcludeConfig(): void {
-    this.followExcludes = vscode.workspace
-      .getConfiguration("tree-enhancer.terminalExplorer")
-      .get<boolean>("followExcludes", false);
+    this.hideExcluded = ConfigManager.getHideExcluded();
 
-    if (!this.followExcludes) {
+    if (!this.hideExcluded) {
       this.excludePatterns = [];
       return;
     }
@@ -88,7 +87,7 @@ export class TerminalFileTreeProvider
 
   /**
    * 判断 uri 是否命中 files.exclude。
-   * 仅在 followExcludes 开启时生效；对工作区外的路径不过滤
+   * 仅在 hideExcluded 开启时生效；对工作区外的路径不过滤
    * （与官方一致：工作区外的路径无相对根可依，官方同样不过滤）。
    *
    * 关闭后代兜底匹配：树是懒加载的，被排除目录不会展开，其后代不会进入
@@ -97,7 +96,7 @@ export class TerminalFileTreeProvider
    * 导致整棵树显示为空。
    */
   private isExcluded(uri: vscode.Uri): boolean {
-    if (!this.followExcludes) {
+    if (!this.hideExcluded) {
       return false;
     }
 
@@ -128,7 +127,7 @@ export class TerminalFileTreeProvider
   }
 
   /**
-   * 处理排除相关配置变更（followExcludes 开关或 files.exclude）：
+   * 处理排除相关配置变更（hideExcluded 开关或 files.exclude）：
    * 重载模式并刷新整棵树。
    */
   public onExcludeConfigChanged(): void {
@@ -163,7 +162,7 @@ export class TerminalFileTreeProvider
 
       return (
         items
-          // 遵循 files.exclude（仅当 followExcludes 开关开启时）
+          // 隐藏被 files.exclude 排除的条目（仅当 hideExcluded 开关开启时）
           .filter((item) => !this.isExcluded(item.uri))
           .sort((a, b) => {
             // 目录优先，同类型按名称字母序排列

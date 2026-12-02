@@ -12,7 +12,8 @@ import { ExtensionConfig } from "./types";
  * 新增配置项时必须同时在 package.json 声明默认值，否则这里会拿到 undefined。
  */
 export class ConfigManager {
-  private static readonly CONFIG_SECTION = "tree-enhancer"; // 配置命名空间
+  private static readonly CONFIG_SECTION = "tree-enhancer"; // 本扩展的配置命名空间
+  private static readonly EXPLORER_SECTION = "explorer"; // 官方资源管理器的配置命名空间
 
   /**
    * 读取配置项并向 TS 断言"一定有值"。
@@ -22,6 +23,18 @@ export class ConfigManager {
     return vscode.workspace
       .getConfiguration(this.CONFIG_SECTION)
       .get<T>(key) as T;
+  }
+
+  /**
+   * 读取官方 explorer 配置项。
+   *
+   * 这些设置由 VSCode 声明，默认值不属于本扩展的清单。宿主未注册该设置时
+   * get() 会返回 undefined，若直接使用，行为会与官方默认相反，故显式传入官方默认值。
+   */
+  private static getExplorerValue<T>(key: string, defaultValue: T): T {
+    return vscode.workspace
+      .getConfiguration(this.EXPLORER_SECTION)
+      .get<T>(key, defaultValue) as T;
   }
 
   /**
@@ -81,31 +94,24 @@ export class ConfigManager {
   }
 
   /**
-   * 获取图片分辨率的展示模板
-   */
-  public static getImageResolutionTemplate(): string {
-    return this.getConfigValue<string>("imageResolutionTemplate");
-  }
-
-  /**
    * 获取状态栏模板
    */
   public static getStatusBarTemplate(): string {
-    return this.getConfigValue<string>("folderCalculator.statusBarTemplate");
+    return this.getConfigValue<string>("statusBar.template");
   }
 
   /**
    * 获取状态栏自动消失延迟时间（秒）
    */
   public static getStatusBarDismissDelay(): number {
-    return this.getConfigValue<number>("folderCalculator.dismissDelay");
+    return this.getConfigValue<number>("statusBar.dismissDelay");
   }
 
   /**
-   * 获取文件信息自动显示是否启用
+   * 获取状态栏文件信息自动显示是否启用
    */
   public static getFileInfoEnabled(): boolean {
-    return this.getConfigValue<boolean>("fileInfo.enabled");
+    return this.getConfigValue<boolean>("statusBar.fileInfoEnabled");
   }
 
   /**
@@ -113,6 +119,13 @@ export class ConfigManager {
    */
   public static getTerminalExplorerEnabled(): boolean {
     return this.getConfigValue<boolean>("terminalExplorer.enabled");
+  }
+
+  /**
+   * 获取终端文件浏览器是否隐藏被 files.exclude 排除的条目
+   */
+  public static getHideExcluded(): boolean {
+    return this.getConfigValue<boolean>("terminalExplorer.hideExcluded");
   }
 
   /**
@@ -127,5 +140,38 @@ export class ConfigManager {
    */
   public static getFollowGitRepository(): boolean {
     return this.getConfigValue<boolean>("terminalExplorer.followGitRepository");
+  }
+
+  // ===== 官方 explorer 设置 =====
+  // 删除、拖放的交互与官方资源管理器保持一致，因此读取官方设置而不是自建同名开关。
+  // 集中在此声明，便于看清本扩展依赖了哪些官方设置。
+
+  /**
+   * 官方 explorer.confirmDelete：删除前是否弹出确认
+   */
+  public static getExplorerConfirmDelete(): boolean {
+    return this.getExplorerValue<boolean>("confirmDelete", true);
+  }
+
+  /**
+   * 官方 explorer.confirmDragAndDrop：树内移动前是否弹出确认
+   */
+  public static getExplorerConfirmDragAndDrop(): boolean {
+    return this.getExplorerValue<boolean>("confirmDragAndDrop", true);
+  }
+
+  /**
+   * 官方 explorer.autoOpenDroppedFile：拖入单个文件后是否自动打开
+   */
+  public static getExplorerAutoOpenDroppedFile(): boolean {
+    return this.getExplorerValue<boolean>("autoOpenDroppedFile", true);
+  }
+
+  /**
+   * 官方 explorer.enableDragAndDrop：是否启用拖放。
+   * 官方 resourceExplorer 的开关同时作用于本扩展的终端文件树。
+   */
+  public static getExplorerEnableDragAndDrop(): boolean {
+    return this.getExplorerValue<boolean>("enableDragAndDrop", true);
   }
 }

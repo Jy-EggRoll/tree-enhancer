@@ -111,21 +111,12 @@ export class Formatters {
   }
 
   /**
-   * 格式化图片分辨率信息
-   * @param dimensions
-   * @param template
-   * @returns
+   * 格式化图片分辨率信息。
+   * 固定为「宽 × 高」：这是一个客观数值，没有按语言或习惯调整的必要，
+   * 因此不开放配置，避免多一个需要维护的模板。
    */
-  public static formatImageResolution(
-    dimensions: ImageDimensions,
-    template?: string,
-  ): string {
-    const resolutionTemplate =
-      template || ConfigManager.getImageResolutionTemplate();
-
-    return resolutionTemplate
-      .replace(/{width}/g, dimensions.width.toString())
-      .replace(/{height}/g, dimensions.height.toString());
+  public static formatImageResolution(dimensions: ImageDimensions): string {
+    return `${dimensions.width} × ${dimensions.height}`;
   }
 
   /**

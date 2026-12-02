@@ -1,5 +1,11 @@
 # 更新日志 | Change Log
 
+## 未发布 | Unreleased
+
+**破坏性更新**：配置键已重命名与精简，旧键不再生效，请在 `settings.json` 中改用新键 | **Breaking Change**: configuration keys were renamed and pruned; the old keys no longer work, update `settings.json` to the new keys
+
+- 💥 breaking: 配置键重命名：`tree-enhancer.folderCalculator.statusBarTemplate` → `tree-enhancer.statusBar.template`、`tree-enhancer.folderCalculator.dismissDelay` → `tree-enhancer.statusBar.dismissDelay`、`tree-enhancer.fileInfo.enabled` → `tree-enhancer.statusBar.fileInfoEnabled`、`tree-enhancer.terminalExplorer.followExcludes` → `tree-enhancer.terminalExplorer.hideExcluded`；删除 `tree-enhancer.imageResolutionTemplate`，`{resolution}` 固定显示为「宽 × 高」 | Renamed `tree-enhancer.folderCalculator.statusBarTemplate` to `tree-enhancer.statusBar.template`, `tree-enhancer.folderCalculator.dismissDelay` to `tree-enhancer.statusBar.dismissDelay`, `tree-enhancer.fileInfo.enabled` to `tree-enhancer.statusBar.fileInfoEnabled`, and `tree-enhancer.terminalExplorer.followExcludes` to `tree-enhancer.terminalExplorer.hideExcluded`; removed `tree-enhancer.imageResolutionTemplate`, so `{resolution}` always renders as "width × height"
+
 ## 2.4.1
 
 - 🐛 fix: 修复计算超大文件夹时耗尽扩展主机内存、导致扩展主机意外重启的问题，计算速度同时提升 | Fixed the extension host running out of memory and restarting unexpectedly when calculating very large folders, with faster calculation as well

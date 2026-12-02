@@ -164,32 +164,11 @@ describe("renderTemplate：占位符渲染", () => {
 });
 
 describe("formatImageResolution", () => {
-  test("未设置时使用 package.nls.json 声明的默认模板", () => {
+  test("固定按「宽 × 高」输出", () => {
     assert.equal(
       Formatters.formatImageResolution({ width: 1920, height: 1080 }),
-      "Resolution: 1920 (W) * 1080 (H)",
+      "1920 × 1080",
     );
-  });
-
-  test("自定义模板", () => {
-    assert.equal(
-      Formatters.formatImageResolution(
-        { width: 8, height: 6 },
-        "{width}x{height}",
-      ),
-      "8x6",
-    );
-  });
-
-  test("未传模板时回退到配置值", () => {
-    __setConfig({
-      "tree-enhancer": { imageResolutionTemplate: "{width} × {height}" },
-    });
-    assert.equal(
-      Formatters.formatImageResolution({ width: 4, height: 3 }),
-      "4 × 3",
-    );
-    __reset();
   });
 });
 
@@ -218,6 +197,6 @@ describe("createFileVariables", () => {
     );
     assert.equal(v.width, 10);
     assert.equal(v.height, 20);
-    assert.equal(v.resolution, "Resolution: 10 (W) * 20 (H)");
+    assert.equal(v.resolution, "10 × 20");
   });
 });

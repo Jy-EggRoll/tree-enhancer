@@ -154,10 +154,7 @@ export class FileOperationHandlers {
    * 支持多选批量删除。
    */
   public async delete(items: TerminalFileTreeItem[]): Promise<void> {
-    // 读取 VSCode 自带文件树的删除确认配置，默认开启确认
-    const confirmDelete = vscode.workspace
-      .getConfiguration("explorer")
-      .get<boolean>("confirmDelete", true);
+    const confirmDelete = ConfigManager.getExplorerConfirmDelete();
 
     await this.doDelete(items, {
       useTrash: true,

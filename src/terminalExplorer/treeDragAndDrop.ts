@@ -3,6 +3,7 @@ import type {
   TerminalFileTreeItem,
   TerminalFileTreeProvider,
 } from "./treeDataProvider";
+import { ConfigManager } from "../config";
 
 /**
  * 本树专属 mime 类型，用于树内拖放传输源节点。
@@ -110,9 +111,7 @@ export class TerminalFileDragAndDrop implements vscode.TreeDragAndDropController
     }
 
     // 尊重 explorer.confirmDragAndDrop：移动前确认
-    const confirmMove = vscode.workspace
-      .getConfiguration("explorer")
-      .get<boolean>("confirmDragAndDrop", true);
+    const confirmMove = ConfigManager.getExplorerConfirmDragAndDrop();
     if (confirmMove) {
       const targetName = target ? this.getName(target) : targetDir.fsPath;
       const message =
@@ -317,9 +316,7 @@ export class TerminalFileDragAndDrop implements vscode.TreeDragAndDropController
     // 对齐官方 BrowserFileUpload.doUpload：仅上传单个文件时，
     // 尊重 explorer.autoOpenDroppedFile 决定是否自动打开
     if (firstUploadedFile && files.length === 1) {
-      const autoOpen = vscode.workspace
-        .getConfiguration("explorer")
-        .get<boolean>("autoOpenDroppedFile", true);
+      const autoOpen = ConfigManager.getExplorerAutoOpenDroppedFile();
       if (autoOpen) {
         await vscode.commands.executeCommand("vscode.open", firstUploadedFile);
       }

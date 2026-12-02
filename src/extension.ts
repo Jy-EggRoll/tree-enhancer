@@ -132,9 +132,7 @@ export function activate(context: vscode.ExtensionContext) {
     // 尊重 explorer.enableDragAndDrop：设为 false 时不注册控制器，禁用拖放
     // 注：TreeView 的 dragAndDropController 仅在创建时确定，无法在运行时动态切换，
     // 因此该设置变更需重启生效（官方 explorer 虽实时响应，但扩展 API 无动态接口）。
-    const enableDragAndDrop = vscode.workspace
-      .getConfiguration("explorer")
-      .get<boolean>("enableDragAndDrop", true);
+    const enableDragAndDrop = ConfigManager.getExplorerEnableDragAndDrop();
     const dragAndDrop = enableDragAndDrop
       ? new TerminalFileDragAndDrop(terminalTreeProvider)
       : undefined;
@@ -293,21 +291,19 @@ export function activate(context: vscode.ExtensionContext) {
   const configChangeDisposable = vscode.workspace.onDidChangeConfiguration(
     (event) => {
       // 1. 状态栏文件信息显示开关：实时启停，无需重启
-      if (event.affectsConfiguration("tree-enhancer.fileInfo.enabled")) {
+      if (
+        event.affectsConfiguration("tree-enhancer.statusBar.fileInfoEnabled")
+      ) {
         selectionMonitor.setEnabled(ConfigManager.getFileInfoEnabled());
       }
 
       // 2. 文件夹计算状态栏显示相关配置：
-      //    - statusBarTemplate 变化 → 按最新模板重渲染当前结果
-      //    - dismissDelay 变化 → 按最新延迟重置当前倒计时
+      //    - statusBar.template 变化 → 按最新模板重渲染当前结果
+      //    - statusBar.dismissDelay 变化 → 按最新延迟重置当前倒计时
       //    - fileSizeBase 变化 → 重算当前结果与文件信息的大小单位
       const folderCalcConfigChanged =
-        event.affectsConfiguration(
-          "tree-enhancer.folderCalculator.statusBarTemplate",
-        ) ||
-        event.affectsConfiguration(
-          "tree-enhancer.folderCalculator.dismissDelay",
-        ) ||
+        event.affectsConfiguration("tree-enhancer.statusBar.template") ||
+        event.affectsConfiguration("tree-enhancer.statusBar.dismissDelay") ||
         event.affectsConfiguration("tree-enhancer.fileSizeBase");
       if (folderCalcConfigChanged) {
         calculateFolderCommandHandler.refreshDisplay();
@@ -323,10 +319,10 @@ export function activate(context: vscode.ExtensionContext) {
         selectionMonitor.refreshCurrentFile();
       }
 
-      // 3. 终端文件树的排除规则变化（followExcludes 开关或 files.exclude）→ 刷新树
+      // 3. 终端文件树的排除规则变化（hideExcluded 开关或 files.exclude）→ 刷新树
       if (
         event.affectsConfiguration(
-          "tree-enhancer.terminalExplorer.followExcludes",
+          "tree-enhancer.terminalExplorer.hideExcluded",
         ) ||
         event.affectsConfiguration("files.exclude")
       ) {
@@ -334,8 +330,8 @@ export function activate(context: vscode.ExtensionContext) {
       }
 
       // 4. 文件装饰相关配置（fileTemplate / imageFileTemplate /
-      //    imageResolutionTemplate / largeFileThreshold / fileSizeBase /
-      //    dateTimeFormat 等，粗粒度）：全量刷新装饰
+      //    largeFileThreshold / fileSizeBase / dateTimeFormat 等，粗粒度）：
+      //    全量刷新装饰
       //    装饰提供者每次 provideFileDecoration 都实时读取配置，
       //    只需触发重新拉取即可生效
       if (ConfigManager.isConfigChanged(event)) {
