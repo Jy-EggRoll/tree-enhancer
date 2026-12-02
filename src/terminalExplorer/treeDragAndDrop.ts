@@ -4,6 +4,7 @@ import type {
   TerminalFileTreeProvider,
 } from "./treeDataProvider";
 import { ConfigManager } from "../config";
+import { isSameOrDescendantPath } from "../utils/pathRelation";
 
 /**
  * 本树专属 mime 类型，用于树内拖放传输源节点。
@@ -101,7 +102,7 @@ export class TerminalFileDragAndDrop implements vscode.TreeDragAndDropController
       if (source.uri.toString() === targetDir.toString()) {
         return false; // 移到自身
       }
-      if (this.isSourceParentOfTarget(source.uri, targetDir)) {
+      if (isSameOrDescendantPath(source.uri.fsPath, targetDir.fsPath)) {
         return false; // 目标位于源内部，会导致循环
       }
       return true;
@@ -350,27 +351,6 @@ export class TerminalFileDragAndDrop implements vscode.TreeDragAndDropController
     }
     return (
       (treeItem.label as string) || treeItem.uri.path.split("/").pop() || ""
-    );
-  }
-
-  /**
-   * 判断 candidate 是否为 self 自身或 self 的后代（路径前缀匹配）。
-   * 用于阻止把文件夹移动到自己内部造成循环。
-   * 使用 fsPath 比较：在 Windows（大小写不敏感文件系统）上更可靠，
-   * 避免 URI path 大小写差异导致的误判。
-   */
-  private isSourceParentOfTarget(
-    self: vscode.Uri,
-    candidate: vscode.Uri,
-  ): boolean {
-    const selfPath = self.fsPath.replace(/[\\/]$/, "");
-    const candidatePath = candidate.fsPath.replace(/[\\/]$/, "");
-    if (candidatePath === selfPath) {
-      return true;
-    }
-    return (
-      candidatePath.startsWith(selfPath + "/") ||
-      candidatePath.startsWith(selfPath + "\\")
     );
   }
 

@@ -13,8 +13,10 @@
   "description.statusBar.fileInfoEnabled": "启用/禁用在打开或切换文件时自动在状态栏显示文件信息（默认关闭）",
   "description.statusBar.template": "文件夹计算结果在状态栏的显示模板。支持的占位符：\n- {folderName}：文件夹名称\n- {totalSize}：自动单位的总大小\n- {fileCount}：文件数量\n- {folderCount}：文件夹数量\n- {modifiedTime}：最后修改时间",
   "description.terminalExplorer": "文件管理器（终端集成）",
+  "description.terminalExplorer.copy": "复制",
   "description.terminalExplorer.copyPath": "复制路径",
   "description.terminalExplorer.copyPathQuote": "复制文件路径时是否用双引号包裹。开启时（默认），路径用双引号包裹（例：\"/path/to/file.txt\"）；关闭时，路径不加引号直接复制。",
+  "description.terminalExplorer.cut": "剪切",
   "description.terminalExplorer.delete": "移至回收站",
   "description.terminalExplorer.deletePermanently": "彻底删除",
   "description.terminalExplorer.download": "下载...",
@@ -26,6 +28,7 @@
   "description.terminalExplorer.openCurrentFolder": "打开当前文件夹",
   "description.terminalExplorer.openFolderInNewWindow": "在新窗口中打开文件夹",
   "description.terminalExplorer.openWorkspaceInNewWindow": "在新窗口中打开文件夹下的工作区",
+  "description.terminalExplorer.paste": "粘贴",
   "description.terminalExplorer.refresh": "强制刷新",
   "description.terminalExplorer.rename": "重命名"
 }

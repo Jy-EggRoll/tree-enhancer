@@ -122,6 +122,8 @@ const commands: Array<
   [string, (handlers: FileOperationHandlers) => Promise<void>]
 > = [
   ["rename", (handlers) => handlers.rename([])],
+  ["copy", (handlers) => handlers.copy([])],
+  ["cut", (handlers) => handlers.cut([])],
   ["delete", (handlers) => handlers.delete([])],
   ["deletePermanently", (handlers) => handlers.deletePermanently([])],
   ["copyPath", (handlers) => handlers.copyPath([])],

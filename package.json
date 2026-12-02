@@ -26,6 +26,24 @@
       },
       {
         "category": "Tree Enhancer",
+        "command": "tree-enhancer.copy",
+        "icon": "$(copy)",
+        "title": "%description.terminalExplorer.copy%"
+      },
+      {
+        "category": "Tree Enhancer",
+        "command": "tree-enhancer.cut",
+        "icon": "$(scissors)",
+        "title": "%description.terminalExplorer.cut%"
+      },
+      {
+        "category": "Tree Enhancer",
+        "command": "tree-enhancer.paste",
+        "icon": "$(clippy)",
+        "title": "%description.terminalExplorer.paste%"
+      },
+      {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.newFile",
         "icon": "$(new-file)",
         "title": "%description.terminalExplorer.newFile%"
@@ -180,6 +198,21 @@
         "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
       },
       {
+        "command": "tree-enhancer.copy",
+        "key": "ctrl+c",
+        "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
+      },
+      {
+        "command": "tree-enhancer.cut",
+        "key": "ctrl+x",
+        "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
+      },
+      {
+        "command": "tree-enhancer.paste",
+        "key": "ctrl+v",
+        "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
+      },
+      {
         "command": "tree-enhancer.copyPath",
         "key": "ctrl+shift+c",
         "mac": "cmd+shift+c",
@@ -261,8 +294,23 @@
           "when": "view == tree-enhancer.terminalExplorer && viewItem == folder"
         },
         {
-          "command": "tree-enhancer.copyPath",
+          "command": "tree-enhancer.cut",
           "group": "4_clipboard@1",
+          "when": "view == tree-enhancer.terminalExplorer"
+        },
+        {
+          "command": "tree-enhancer.copy",
+          "group": "4_clipboard@2",
+          "when": "view == tree-enhancer.terminalExplorer"
+        },
+        {
+          "command": "tree-enhancer.paste",
+          "group": "4_clipboard@3",
+          "when": "view == tree-enhancer.terminalExplorer && viewItem == folder"
+        },
+        {
+          "command": "tree-enhancer.copyPath",
+          "group": "4_clipboard@4",
           "when": "view == tree-enhancer.terminalExplorer"
         }
       ],

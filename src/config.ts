@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { ExtensionConfig, ExplorerSortOrder } from "./types";
+import { ExtensionConfig, ExplorerSortOrder, IncrementalNaming } from "./types";
 
 /**
  * 配置管理器类，提供统一的配置访问接口。
@@ -188,5 +188,16 @@ export class ConfigManager {
    */
   public static getExplorerSortOrderReverse(): boolean {
     return this.getExplorerValue<boolean>("sortOrderReverse", false);
+  }
+
+  /**
+   * 官方 explorer.incrementalNaming：复制粘贴同名时的命名策略。
+   * 来源 files.contribution.ts，默认 simple。
+   */
+  public static getExplorerIncrementalNaming(): IncrementalNaming {
+    return this.getExplorerValue<IncrementalNaming>(
+      "incrementalNaming",
+      "simple",
+    );
   }
 }

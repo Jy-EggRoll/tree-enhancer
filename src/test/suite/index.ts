@@ -6,6 +6,7 @@
  */
 
 import "./calculateFolderCommand.test";
+import "./clipboardState.test";
 import "./commandTargets.test";
 import "./entrySorting.test";
 import "./excludeMatcher.test";
@@ -14,4 +15,6 @@ import "./fileWatcher.test";
 import "./folderCalculator.test";
 import "./formatters.test";
 import "./gitRepositoryFollow.test";
+import "./paste.test";
+import "./pasteNaming.test";
 import "./treeDataProvider.test";

@@ -4,9 +4,25 @@ import type {
   TerminalFileTreeProvider,
 } from "./treeDataProvider";
 import { ConfigManager } from "../config";
+import type { IncrementalNaming } from "../types";
 import { getErrorMessage, getLogger } from "../utils/func";
+import { isSameOrDescendantPath, isSamePath } from "../utils/pathRelation";
+import { ClipboardState } from "./clipboardState";
+import { incrementFileName } from "./pasteNaming";
 
 const log = getLogger();
+
+/**
+ * rename 因跨挂载点失败时，VSCode 的磁盘文件系统会把底层 EXDEV 保留在错误文本里；
+ * 远程文件系统可能只给出 message 而不带 code，故两者都判断。
+ * 这类失败可以用「先复制再删除源」完成移动语义。
+ */
+function isCrossDeviceError(error: unknown): boolean {
+  if ((error as { code?: unknown })?.code === "EXDEV") {
+    return true;
+  }
+  return /EXDEV|cross-device|cross device/i.test(getErrorMessage(error));
+}
 
 /**
  * 文件操作命令处理器。
@@ -14,11 +30,10 @@ const log = getLogger();
  * 支持多选批量操作（仅适用于 delete、deletePermanently、download）。
  */
 export class FileOperationHandlers {
-  private treeProvider: TerminalFileTreeProvider;
-
-  constructor(treeProvider: TerminalFileTreeProvider) {
-    this.treeProvider = treeProvider;
-  }
+  constructor(
+    private treeProvider: TerminalFileTreeProvider,
+    private readonly clipboard: ClipboardState = new ClipboardState(),
+  ) {}
 
   /**
    * 新建文件。
@@ -374,6 +389,113 @@ export class FileOperationHandlers {
     await vscode.env.clipboard.writeText(text);
   }
 
+  /**
+   * 复制选中项到扩展内部剪贴板（可多次粘贴）。
+   * 多选里同时包含父目录与子项时只保留顶层，见 ClipboardState。
+   */
+  public async copy(items: TerminalFileTreeItem[]): Promise<void> {
+    if (!this.ensureSelection(items)) {
+      return;
+    }
+    this.clipboard.setCopy(items.map((item) => item.uri));
+  }
+
+  /**
+   * 剪切选中项到扩展内部剪贴板（粘贴成功后清空）。
+   */
+  public async cut(items: TerminalFileTreeItem[]): Promise<void> {
+    if (!this.ensureSelection(items)) {
+      return;
+    }
+    this.clipboard.setCut(items.map((item) => item.uri));
+  }
+
+  /**
+   * 粘贴扩展内部剪贴板的内容。
+   *
+   * 目标目录与官方 Explorer 一致：选中目录则粘进该目录，选中文件则粘到其父目录，
+   * 无选中则粘到当前 CWD。剪切在官方里等价于 pasteShouldMove，同名直接覆盖；
+   * 复制按 explorer.incrementalNaming 处理同名（见 findAvailableDestination）。
+   *
+   * 源与目标相同、或目标位于源目录内时跳过该源：官方把后者作为错误抛出，
+   * 这里按跳过处理并在结果里汇总，避免多选时一个非法项中断整次粘贴。
+   */
+  public async paste(items: TerminalFileTreeItem[]): Promise<void> {
+    const targetDir = this.getParentDir(items);
+    const contents = this.clipboard.contents;
+    if (!targetDir || !contents) {
+      return;
+    }
+
+    const naming = ConfigManager.getExplorerIncrementalNaming();
+    const failures: unknown[] = [];
+    let skipped = 0;
+    let pasted = 0;
+
+    for (const source of contents.uris) {
+      const name = this.getUriName(source);
+      let destination = vscode.Uri.joinPath(targetDir, name);
+      try {
+        if (
+          isSamePath(source.fsPath, destination.fsPath) ||
+          isSameOrDescendantPath(source.fsPath, targetDir.fsPath)
+        ) {
+          skipped += 1;
+          continue;
+        }
+
+        const stat = await vscode.workspace.fs.stat(source);
+        const isDirectory = (stat.type & vscode.FileType.Directory) !== 0;
+
+        if (contents.mode === "copy") {
+          if (naming === "disabled") {
+            // 与官方 findValidPasteFileTarget 相同：disabled 时才询问是否覆盖
+            if (await this.exists(destination)) {
+              const replace = await vscode.window.showWarningMessage(
+                vscode.l10n.t(
+                  "A file or folder with the name {0} already exists in the destination folder. Do you want to replace it?",
+                  name,
+                ),
+                { modal: true },
+                vscode.l10n.t("Replace"),
+              );
+              if (!replace) {
+                continue;
+              }
+            }
+          } else {
+            destination = await this.findAvailableDestination(
+              targetDir,
+              name,
+              isDirectory,
+              naming,
+            );
+          }
+          await vscode.workspace.fs.copy(source, destination, {
+            overwrite: naming === "disabled",
+          });
+        } else {
+          await this.move(source, destination);
+        }
+        pasted += 1;
+      } catch (error) {
+        failures.push(error);
+        log.error(
+          `[File Operations] Failed to paste ${source.fsPath} to ${destination.fsPath}:`,
+          error,
+        );
+      }
+    }
+
+    if (pasted > 0) {
+      this.treeProvider.refresh();
+      if (contents.mode === "cut") {
+        this.clipboard.clear();
+      }
+    }
+    this.reportPasteResult(failures, skipped);
+  }
+
   // -----------------------------------------------------------------
   // 私有方法
   // -----------------------------------------------------------------
@@ -407,6 +529,116 @@ export class FileOperationHandlers {
         : vscode.Uri.joinPath(treeItem.uri, "..");
     }
     return this.treeProvider.cwd;
+  }
+
+  /** 剪贴板只存 URI，名字从 URI path 取末段 */
+  private getUriName(uri: vscode.Uri): string {
+    return uri.path.split("/").pop() || uri.authority;
+  }
+
+  /**
+   * 复制粘贴的重名处理，对应官方 findValidPasteFileTarget 的循环：
+   * simple/smart 时只要候选名已被占用就生成下一个，直到不冲突。
+   * 存在性用 fs.stat 判断而不是树节点：文件树是懒加载的，未展开目录里的
+   * 同名项不在树模型中，用树判断会漏掉冲突。
+   */
+  private async findAvailableDestination(
+    targetDir: vscode.Uri,
+    name: string,
+    isDirectory: boolean,
+    naming: Exclude<IncrementalNaming, "disabled">,
+  ): Promise<vscode.Uri> {
+    let candidateName = name;
+    let candidate = vscode.Uri.joinPath(targetDir, candidateName);
+    while (await this.exists(candidate)) {
+      candidateName = incrementFileName(candidateName, isDirectory, naming);
+      candidate = vscode.Uri.joinPath(targetDir, candidateName);
+    }
+    return candidate;
+  }
+
+  /**
+   * 剪切粘贴的移动。
+   * 优先 rename（同一挂载点上是原子操作，目录也只改目录项）；跨挂载点 rename
+   * 会失败，此时退化为 copy + delete。删除不用回收站：这是移动语义，源位置的
+   * 内容已经复制到目标，再进回收站只会留下无用副本。copy 成功而 delete 失败时
+   * 目标已存在、源也还在，必须把错误交给上层汇总，不能静默当作成功。
+   */
+  private async move(
+    source: vscode.Uri,
+    destination: vscode.Uri,
+  ): Promise<void> {
+    try {
+      await vscode.workspace.fs.rename(source, destination, {
+        overwrite: true,
+      });
+    } catch (error) {
+      if (!isCrossDeviceError(error)) {
+        throw error;
+      }
+      log.info(
+        `[File Operations] Rename across devices, falling back to copy: ${source.fsPath} -> ${destination.fsPath}`,
+      );
+      await vscode.workspace.fs.copy(source, destination, {
+        overwrite: true,
+      });
+      try {
+        await vscode.workspace.fs.delete(source, {
+          recursive: true,
+          useTrash: false,
+        });
+      } catch (deleteError) {
+        log.error(
+          `[File Operations] Copied but failed to remove source ${source.fsPath}:`,
+          deleteError,
+        );
+        throw deleteError;
+      }
+    }
+  }
+
+  /** 目标位置是否已存在；stat 失败按不存在处理，交由后续操作报真实错误 */
+  private async exists(uri: vscode.Uri): Promise<boolean> {
+    try {
+      await vscode.workspace.fs.stat(uri);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * 汇总粘贴结果：失败只弹一句，原因取第一条错误的原始文本，
+   * 每一项的来源、目标与错误都已写入日志。
+   */
+  private reportPasteResult(failures: unknown[], skipped: number): void {
+    if (failures.length === 0 && skipped === 0) {
+      return;
+    }
+    if (failures.length === 0) {
+      void vscode.window.showWarningMessage(
+        vscode.l10n.t(
+          "Skipped {0} items: the target is the source or inside it",
+          String(skipped),
+        ),
+      );
+      return;
+    }
+
+    const reason = getErrorMessage(failures[0]);
+    const base =
+      failures.length === 1
+        ? vscode.l10n.t("Paste failed: {0}", reason)
+        : vscode.l10n.t(
+            "{0} items failed to paste: {1}",
+            String(failures.length),
+            reason,
+          );
+    const message =
+      skipped > 0
+        ? `${base} ${vscode.l10n.t("({0} skipped)", String(skipped))}`
+        : base;
+    vscode.window.showErrorMessage(message);
   }
 
   /**

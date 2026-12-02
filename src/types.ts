@@ -18,6 +18,9 @@ export type ExplorerSortOrder =
   | "modified"
   | "foldersNestsFiles";
 
+// 官方 explorer.incrementalNaming 的取值：复制粘贴同名时的命名策略
+export type IncrementalNaming = "simple" | "smart" | "disabled";
+
 // 模板变量接口，用于替换模板中的占位符
 export interface TemplateVariables {
   name: string; // 文件/文件夹名称

@@ -254,8 +254,21 @@ let virtualNodes = new Map<string, VirtualEntry>();
 /** fs.delete 的调用记录，用于断言是否尝试过永久删除 */
 let deleteCalls: Array<{ path: string; useTrash: boolean }> = [];
 
+/** fs.copy 与 fs.rename 的调用记录，用于断言复制/移动路径与覆盖选项 */
+let copyCalls: Array<{ source: string; target: string; overwrite: boolean }> =
+  [];
+let renameCalls: Array<{
+  source: string;
+  target: string;
+  overwrite: boolean;
+}> = [];
+
 /** 按路径注入删除失败 */
 let deleteErrors = new Map<string, unknown>();
+
+/** 按源路径注入复制/重命名失败，用于覆盖跨挂载回退等分支 */
+let copyErrors = new Map<string, unknown>();
+let renameErrors = new Map<string, unknown>();
 
 /** 每次文件系统调用的模拟延迟（事件循环节拍数），0 表示不延迟 */
 let fsLatencyHops = 0;
@@ -274,7 +287,11 @@ export const VIRTUAL_FS_MTIME = 1700000000000;
 export function __resetFs(): void {
   virtualNodes = new Map();
   deleteCalls = [];
+  copyCalls = [];
+  renameCalls = [];
   deleteErrors = new Map();
+  copyErrors = new Map();
+  renameErrors = new Map();
   fsLatencyHops = 0;
   fsStats.inFlight = 0;
   fsStats.peakInFlight = 0;
@@ -287,9 +304,37 @@ export function __getDeleteCalls(): Array<{ path: string; useTrash: boolean }> {
   return deleteCalls;
 }
 
+/** 取 fs.copy 的调用记录 */
+export function __getCopyCalls(): Array<{
+  source: string;
+  target: string;
+  overwrite: boolean;
+}> {
+  return copyCalls;
+}
+
+/** 取 fs.rename 的调用记录 */
+export function __getRenameCalls(): Array<{
+  source: string;
+  target: string;
+  overwrite: boolean;
+}> {
+  return renameCalls;
+}
+
 /** 让指定路径的 fs.delete 抛出给定错误 */
 export function __setDeleteError(path: string, error: unknown): void {
   deleteErrors.set(path, error);
+}
+
+/** 让指定源路径的 fs.copy 抛出给定错误 */
+export function __setCopyError(path: string, error: unknown): void {
+  copyErrors.set(path, error);
+}
+
+/** 让指定源路径的 fs.rename 抛出给定错误 */
+export function __setRenameError(path: string, error: unknown): void {
+  renameErrors.set(path, error);
 }
 
 /**
@@ -347,6 +392,25 @@ function throwNodeError(
   code: "ENOENT" | "ENOTDIR",
 ): never {
   throw new Error(`${code}: ${uri.path}`);
+}
+
+/** 删除虚拟节点及其全部后代 */
+function removeSubtree(path: string): void {
+  virtualNodes.delete(path);
+  const prefix = `${path}/`;
+  for (const key of [...virtualNodes.keys()]) {
+    if (key.startsWith(prefix)) {
+      virtualNodes.delete(key);
+    }
+  }
+}
+
+/** 取虚拟节点自身与全部后代 */
+function subtreeEntries(path: string): Array<[string, VirtualEntry]> {
+  const prefix = `${path}/`;
+  return [...virtualNodes.entries()].filter(
+    ([key]) => key === path || key.startsWith(prefix),
+  );
 }
 
 /**
@@ -416,7 +480,11 @@ export const workspace = {
         if (!node || node.fail) {
           return throwNodeError(uri, "ENOENT");
         }
-        return { size: node.size ?? 0, mtime: VIRTUAL_FS_MTIME };
+        return {
+          type: typeOf(node.kind),
+          size: node.size ?? 0,
+          mtime: VIRTUAL_FS_MTIME,
+        };
       });
     },
 
@@ -452,11 +520,80 @@ export const workspace = {
         if (!virtualNodes.has(uri.path)) {
           throwNodeError(uri, "ENOENT");
         }
-        virtualNodes.delete(uri.path);
-        for (const path of [...virtualNodes.keys()]) {
-          if (path.startsWith(`${uri.path}/`)) {
-            virtualNodes.delete(path);
+        removeSubtree(uri.path);
+      });
+    },
+
+    /**
+     * 虚拟复制：按官方 workspace.fs.copy 的语义，目录连同其后代整体复制；
+     * 目标已存在且未要求覆盖时抛 EEXIST。
+     */
+    async copy(
+      source: { path: string },
+      target: { path: string },
+      options?: { overwrite?: boolean },
+    ) {
+      return trackFsCall((): void => {
+        const overwrite = options?.overwrite === true;
+        copyCalls.push({
+          source: source.path,
+          target: target.path,
+          overwrite,
+        });
+        const injected = copyErrors.get(source.path);
+        if (injected !== undefined) {
+          throw injected;
+        }
+        if (!virtualNodes.has(source.path)) {
+          throwNodeError(source, "ENOENT");
+        }
+        if (virtualNodes.has(target.path)) {
+          if (!overwrite) {
+            throw new Error(`EEXIST: file already exists, ${target.path}`);
           }
+          removeSubtree(target.path);
+        }
+        for (const [key, entry] of subtreeEntries(source.path)) {
+          virtualNodes.set(target.path + key.slice(source.path.length), entry);
+        }
+      });
+    },
+
+    /**
+     * 虚拟重命名：移动节点与全部后代。目标已存在且未要求覆盖时抛 EEXIST，
+     * 与磁盘文件系统的 rename 行为一致。
+     */
+    async rename(
+      source: { path: string },
+      target: { path: string },
+      options?: { overwrite?: boolean },
+    ) {
+      return trackFsCall((): void => {
+        const overwrite = options?.overwrite === true;
+        renameCalls.push({
+          source: source.path,
+          target: target.path,
+          overwrite,
+        });
+        const injected = renameErrors.get(source.path);
+        if (injected !== undefined) {
+          throw injected;
+        }
+        if (!virtualNodes.has(source.path)) {
+          throwNodeError(source, "ENOENT");
+        }
+        if (virtualNodes.has(target.path)) {
+          if (!overwrite) {
+            throw new Error(`EEXIST: file already exists, ${target.path}`);
+          }
+          removeSubtree(target.path);
+        }
+        const entries = subtreeEntries(source.path);
+        for (const [key] of entries) {
+          virtualNodes.delete(key);
+        }
+        for (const [key, entry] of entries) {
+          virtualNodes.set(target.path + key.slice(source.path.length), entry);
         }
       });
     },
@@ -504,14 +641,37 @@ export class RelativePattern {
   ) {}
 }
 
+/**
+ * 复刻真实 Uri.joinPath 的路径归一化：折叠 "." 与 ".."、去掉重复斜杠。
+ * 真实实现会消除 ".." 段，测试桩若只做字符串拼接，父目录计算会得到
+ * "/root/sub/b.txt/../a.txt" 这类与宿主不一致的路径。
+ */
+function normalizeUriPath(path: string): string {
+  const isAbsolute = path.startsWith("/");
+  const segments: string[] = [];
+  for (const segment of path.split("/")) {
+    if (!segment || segment === ".") {
+      continue;
+    }
+    if (segment === "..") {
+      segments.pop();
+      continue;
+    }
+    segments.push(segment);
+  }
+  return (isAbsolute ? "/" : "") + segments.join("/");
+}
+
 export const Uri = {
   file(fsPath: string) {
     return { scheme: "file", path: fsPath, fsPath };
   },
 
-  /** 与真实 Uri 一致：base 末尾斜杠不重复，子项以 / 连接 */
+  /** 与真实 Uri 一致：base 末尾斜杠不重复，子项以 / 连接，并归一化 . 与 .. */
   joinPath(base: { scheme: string; path: string }, ...parts: string[]) {
-    const path = base.path.replace(/\/+$/, "") + "/" + parts.join("/");
+    const path = normalizeUriPath(
+      [base.path.replace(/\/+$/, ""), ...parts].join("/"),
+    );
     return { scheme: base.scheme, path, fsPath: path };
   },
 };

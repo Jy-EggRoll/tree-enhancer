@@ -13,8 +13,10 @@
   "description.statusBar.fileInfoEnabled": "Enable/disable automatic file information display in the status bar when opening or switching files (off by default)",
   "description.statusBar.template": "Display template for folder calculation results in the status bar. Supported placeholders:\n- {folderName}: Folder name\n- {totalSize}: Total size with automatic units\n- {fileCount}: Number of files\n- {folderCount}: Number of folders\n- {modifiedTime}: Last modified time",
   "description.terminalExplorer": "File Manager (Terminal)",
+  "description.terminalExplorer.copy": "Copy",
   "description.terminalExplorer.copyPath": "Copy Path",
   "description.terminalExplorer.copyPathQuote": "Whether to wrap copied file paths in double quotes. When enabled (default), paths are wrapped in \"double quotes\" (e.g. \"/path/to/file.txt\"). When disabled, paths are copied without quotes.",
+  "description.terminalExplorer.cut": "Cut",
   "description.terminalExplorer.delete": "Move to Trash",
   "description.terminalExplorer.deletePermanently": "Delete Permanently",
   "description.terminalExplorer.download": "Download...",
@@ -26,6 +28,7 @@
   "description.terminalExplorer.openCurrentFolder": "Open Current Folder",
   "description.terminalExplorer.openFolderInNewWindow": "Open Folder in New Window",
   "description.terminalExplorer.openWorkspaceInNewWindow": "Open Workspace in New Window",
+  "description.terminalExplorer.paste": "Paste",
   "description.terminalExplorer.refresh": "Refresh",
   "description.terminalExplorer.rename": "Rename"
 }

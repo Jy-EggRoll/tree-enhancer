@@ -1,4 +1,5 @@
 {
+  "({0} skipped)": "({0} skipped)",
   "A file or folder with the name {0} already exists in the destination folder. Do you want to replace it?": "A file or folder with the name {0} already exists in the destination folder. Do you want to replace it?",
   "A file or folder with the name {0} already exists in this location.": "A file or folder with the name {0} already exists in this location.",
   "Activating Extension: Tree Enhancer": "Activating Extension: Tree Enhancer",
@@ -35,10 +36,12 @@
   "New Folder": "New Folder",
   "New name is the same as the current name": "New name is the same as the current name",
   "No .code-workspace file found in {0}.": "No .code-workspace file found in {0}.",
+  "Paste failed: {0}": "Paste failed: {0}",
   "Please select a file in the Terminal File Explorer first.": "Please select a file in the Terminal File Explorer first.",
   "Rename": "Rename",
   "Replace": "Replace",
   "Select a workspace file to open in a new window": "Select a workspace file to open in a new window",
+  "Skipped {0} items: the target is the source or inside it": "Skipped {0} items: the target is the source or inside it",
   "Symbolic Link": "Symbolic Link",
   "The filesystem is still remote. To download to your local machine, choose a local location.": "The filesystem is still remote. To download to your local machine, choose a local location.",
   "The following {0} files and/or folders already exist in the destination folder. Do you want to replace them?": "The following {0} files and/or folders already exist in the destination folder. Do you want to replace them?",
@@ -79,5 +82,6 @@
   "[Terminal Explorer] Terminal closed": "[Terminal Explorer] Terminal closed",
   "[Terminal Explorer] Terminal opened": "[Terminal Explorer] Terminal opened",
   "[Terminal Explorer] Terminal tracking started": "[Terminal Explorer] Terminal tracking started",
-  "{0} has unsaved changes. Renaming will abandon them. Continue?": "{0} has unsaved changes. Renaming will abandon them. Continue?"
+  "{0} has unsaved changes. Renaming will abandon them. Continue?": "{0} has unsaved changes. Renaming will abandon them. Continue?",
+  "{0} items failed to paste: {1}": "{0} items failed to paste: {1}"
 }

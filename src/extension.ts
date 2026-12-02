@@ -244,6 +244,26 @@ export function activate(context: vscode.ExtensionContext) {
         fileOps.copyPath(getSelection(treeItem));
       },
     );
+    // 复制/剪切支持多选；粘贴只认一个目标项（目录或文件），多选时与重命名一样
+    // 取右键项或选中集首项，避免把同一批文件粘到多个目录造成重复。
+    const copyCommand = vscode.commands.registerCommand(
+      "tree-enhancer.copy",
+      (treeItem?: TerminalFileTreeItem) => {
+        fileOps.copy(getSelection(treeItem));
+      },
+    );
+    const cutCommand = vscode.commands.registerCommand(
+      "tree-enhancer.cut",
+      (treeItem?: TerminalFileTreeItem) => {
+        fileOps.cut(getSelection(treeItem));
+      },
+    );
+    const pasteCommand = vscode.commands.registerCommand(
+      "tree-enhancer.paste",
+      (treeItem?: TerminalFileTreeItem) => {
+        fileOps.paste(getSingleTarget(treeItem, treeView.selection));
+      },
+    );
     const openFolderInNewWindowCommand = vscode.commands.registerCommand(
       "tree-enhancer.openFolderInNewWindow",
       (treeItem?: TerminalFileTreeItem) => {
@@ -282,6 +302,9 @@ export function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(deletePermanentlyCommand);
     context.subscriptions.push(downloadCommand);
     context.subscriptions.push(copyPathCommand);
+    context.subscriptions.push(copyCommand);
+    context.subscriptions.push(cutCommand);
+    context.subscriptions.push(pasteCommand);
     context.subscriptions.push(openFolderInNewWindowCommand);
     context.subscriptions.push(openWorkspaceInNewWindowCommand);
     context.subscriptions.push(openCurrentFolderCommand);
