@@ -9,9 +9,9 @@ import type { TerminalFileTreeItem } from "../../terminalExplorer/treeDataProvid
 /**
  * 重命名目标项的定位。
  *
- * 回归动机：renameCommand 曾写成 `treeItem ? [treeItem] : []`。F2 不带参数，
- * 于是永远传空数组，用户已在树里选中文件也会被告知"请先选择文件"。
- * 这里覆盖无右键项时的回退，以及多选下右键项优先于选中集首项的约束。
+ * 键位调用不带右键项，多选右键时才带上被点击的项。因此无右键项时回退到
+ * 选中集首项，否则用户已在树里选中文件也会收到"请先选择文件"的提示；
+ * 有右键项时只认它，避免多选下改错文件。
  */
 
 const item = (name: string): TerminalFileTreeItem =>
