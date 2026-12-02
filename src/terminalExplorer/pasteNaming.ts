@@ -1,12 +1,12 @@
 import { basename, extname } from "node:path";
 
 /**
- * 同名自动命名，逐行对应 VSCode 官方资源管理器的实现：
- * src/vs/workbench/contrib/files/browser/fileActions.ts 的 incrementFileName。
- * 1.93.0 与 main 分支的该函数逐字一致，此处只做 TypeScript 类型收窄。
+ * 同名自动命名，对应 VSCode 资源管理器 fileActions.ts 的 incrementFileName。
+ * 此处只做 TypeScript 类型收窄，算法与官方一致：simple 追加 " copy" 并在已有
+ * 序号上递增，smart 在文件名或目录名已有的数字序号上递增，两者都不改变扩展名。
  *
  * 官方只在「复制粘贴且 explorer.incrementalNaming 不是 disabled」时调用它；
- * 剪切粘贴的 allowOverwrite 为 true，不进入改名循环；disabled 由调用方先询问覆盖。
+ * 剪切粘贴不进入改名循环；disabled 由调用方先询问覆盖，不自动改名。
  */
 
 /**

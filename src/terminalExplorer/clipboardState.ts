@@ -1,7 +1,7 @@
 import type * as vscode from "vscode";
-import { isSameOrDescendantPath } from "../utils/pathRelation";
+import { isSameOrDescendantPath, isSamePath } from "../utils/pathRelation";
 
-/** 剪贴板模式：复制可多次粘贴，剪切在粘贴成功后清空 */
+/** 剪贴板模式：复制可多次粘贴，剪切在粘贴后移除已成功的项 */
 export type ClipboardMode = "copy" | "cut";
 
 /** 剪贴板内容：只有 URI 与模式，不持有 TreeItem */
@@ -40,6 +40,24 @@ export class ClipboardState {
   public clear(): void {
     this.uris = [];
     this.mode = undefined;
+  }
+
+  /**
+   * 剪切粘贴后移除已成功的项，失败项保留以便重试；全部成功时清空。
+   * 只对剪切模式生效：粘贴过程中用户可能已改为复制，不能误删新内容。
+   */
+  public removeCutItems(uris: readonly vscode.Uri[]): void {
+    if (this.mode !== "cut") {
+      return;
+    }
+    const remaining = this.uris.filter(
+      (uri) => !uris.some((done) => isSamePath(uri.fsPath, done.fsPath)),
+    );
+    if (remaining.length === 0) {
+      this.clear();
+      return;
+    }
+    this.uris = remaining;
   }
 
   private set(uris: readonly vscode.Uri[], mode: ClipboardMode): void {

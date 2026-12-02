@@ -15,13 +15,14 @@ const log = getLogger();
 /**
  * rename 因跨挂载点失败时，VSCode 的磁盘文件系统会把底层 EXDEV 保留在错误文本里；
  * 远程文件系统可能只给出 message 而不带 code，故两者都判断。
- * 这类失败可以用「先复制再删除源」完成移动语义。
+ * 这里不能按 "cross-device" 之类的词做全文匹配：路径里含这些词的权限错误
+ * 会被误判为跨盘，随后覆盖目标并永久删除源。文本只认 EXDEV 前缀。
  */
 function isCrossDeviceError(error: unknown): boolean {
   if ((error as { code?: unknown })?.code === "EXDEV") {
     return true;
   }
-  return /EXDEV|cross-device|cross device/i.test(getErrorMessage(error));
+  return getErrorMessage(error).trimStart().startsWith("EXDEV");
 }
 
 /**
@@ -414,11 +415,13 @@ export class FileOperationHandlers {
    * 粘贴扩展内部剪贴板的内容。
    *
    * 目标目录与官方 Explorer 一致：选中目录则粘进该目录，选中文件则粘到其父目录，
-   * 无选中则粘到当前 CWD。剪切在官方里等价于 pasteShouldMove，同名直接覆盖；
-   * 复制按 explorer.incrementalNaming 处理同名（见 findAvailableDestination）。
+   * 无选中则粘到当前 CWD。复制按 explorer.incrementalNaming 处理同名（见
+   * findAvailableDestination）；剪切在 simple/smart 下遇到同名项报冲突，
+   * 只有 disabled 在用户确认后替换，替换前显式删除目标。
    *
-   * 源与目标相同、或目标位于源目录内时跳过该源：官方把后者作为错误抛出，
-   * 这里按跳过处理并在结果里汇总，避免多选时一个非法项中断整次粘贴。
+   * 目标位于源目录内时跳过该源：官方把这种情况作为错误抛出，这里按跳过处理
+   * 并在结果里汇总，避免多选时一个非法项中断整次粘贴。剪切到源自身所在位置
+   * 没有意义，同样跳过；复制到源自身所在位置则生成副本。
    */
   public async paste(items: TerminalFileTreeItem[]): Promise<void> {
     const targetDir = this.getParentDir(items);
@@ -429,17 +432,14 @@ export class FileOperationHandlers {
 
     const naming = ConfigManager.getExplorerIncrementalNaming();
     const failures: unknown[] = [];
+    const succeeded: vscode.Uri[] = [];
     let skipped = 0;
-    let pasted = 0;
 
     for (const source of contents.uris) {
       const name = this.getUriName(source);
       let destination = vscode.Uri.joinPath(targetDir, name);
       try {
-        if (
-          isSamePath(source.fsPath, destination.fsPath) ||
-          isSameOrDescendantPath(source.fsPath, targetDir.fsPath)
-        ) {
+        if (isSameOrDescendantPath(source.fsPath, targetDir.fsPath)) {
           skipped += 1;
           continue;
         }
@@ -448,21 +448,29 @@ export class FileOperationHandlers {
         const isDirectory = (stat.type & vscode.FileType.Directory) !== 0;
 
         if (contents.mode === "copy") {
-          if (naming === "disabled") {
+          if (isSamePath(source.fsPath, destination.fsPath)) {
+            // 原地复制：simple/smart 下官方会继续找不冲突的名字。disabled 的
+            // 「替换」对自己没有意义（覆盖源不会产生副本），同样按 simple 生成副本。
+            destination = await this.findAvailableDestination(
+              targetDir,
+              name,
+              isDirectory,
+              naming === "disabled" ? "simple" : naming,
+            );
+            await vscode.workspace.fs.copy(source, destination, {
+              overwrite: false,
+            });
+          } else if (naming === "disabled") {
             // 与官方 findValidPasteFileTarget 相同：disabled 时才询问是否覆盖
-            if (await this.exists(destination)) {
-              const replace = await vscode.window.showWarningMessage(
-                vscode.l10n.t(
-                  "A file or folder with the name {0} already exists in the destination folder. Do you want to replace it?",
-                  name,
-                ),
-                { modal: true },
-                vscode.l10n.t("Replace"),
-              );
-              if (!replace) {
-                continue;
-              }
+            if (
+              (await this.exists(destination)) &&
+              !(await this.confirmReplace(name))
+            ) {
+              continue;
             }
+            await vscode.workspace.fs.copy(source, destination, {
+              overwrite: true,
+            });
           } else {
             destination = await this.findAvailableDestination(
               targetDir,
@@ -470,14 +478,39 @@ export class FileOperationHandlers {
               isDirectory,
               naming,
             );
+            await vscode.workspace.fs.copy(source, destination, {
+              overwrite: false,
+            });
           }
-          await vscode.workspace.fs.copy(source, destination, {
-            overwrite: naming === "disabled",
-          });
         } else {
+          if (isSamePath(source.fsPath, destination.fsPath)) {
+            skipped += 1;
+            continue;
+          }
+          if (await this.exists(destination)) {
+            if (naming !== "disabled") {
+              // 官方在 simple/smart 下以 overwrite=false 执行移动，目标已存在时
+              // 文件服务抛出 FILE_MOVE_CONFLICT，不会覆盖
+              throw new Error(
+                vscode.l10n.t(
+                  "An item named {0} already exists in the destination folder.",
+                  name,
+                ),
+              );
+            }
+            if (!(await this.confirmReplace(name))) {
+              continue;
+            }
+            // 显式删除用户确认替换的目标；不使用 rename 的 overwrite，
+            // 避免它在未询问时递归删除已存在的目录
+            await vscode.workspace.fs.delete(destination, {
+              recursive: true,
+              useTrash: false,
+            });
+          }
           await this.move(source, destination);
         }
-        pasted += 1;
+        succeeded.push(source);
       } catch (error) {
         failures.push(error);
         log.error(
@@ -487,10 +520,11 @@ export class FileOperationHandlers {
       }
     }
 
-    if (pasted > 0) {
+    if (succeeded.length > 0) {
       this.treeProvider.refresh();
       if (contents.mode === "cut") {
-        this.clipboard.clear();
+        // 只移除已成功的项；失败项保留在剪贴板里，便于重试
+        this.clipboard.removeCutItems(succeeded);
       }
     }
     this.reportPasteResult(failures, skipped);
@@ -537,6 +571,21 @@ export class FileOperationHandlers {
   }
 
   /**
+   * 询问是否替换已存在的同名项。复制与剪切共用，确认后由调用方完成替换。
+   */
+  private async confirmReplace(name: string): Promise<boolean> {
+    const replace = await vscode.window.showWarningMessage(
+      vscode.l10n.t(
+        "A file or folder with the name {0} already exists in the destination folder. Do you want to replace it?",
+        name,
+      ),
+      { modal: true },
+      vscode.l10n.t("Replace"),
+    );
+    return replace !== undefined;
+  }
+
+  /**
    * 复制粘贴的重名处理，对应官方 findValidPasteFileTarget 的循环：
    * simple/smart 时只要候选名已被占用就生成下一个，直到不冲突。
    * 存在性用 fs.stat 判断而不是树节点：文件树是懒加载的，未展开目录里的
@@ -560,18 +609,18 @@ export class FileOperationHandlers {
   /**
    * 剪切粘贴的移动。
    * 优先 rename（同一挂载点上是原子操作，目录也只改目录项）；跨挂载点 rename
-   * 会失败，此时退化为 copy + delete。删除不用回收站：这是移动语义，源位置的
-   * 内容已经复制到目标，再进回收站只会留下无用副本。copy 成功而 delete 失败时
-   * 目标已存在、源也还在，必须把错误交给上层汇总，不能静默当作成功。
+   * 会失败，此时退化为 copy + delete。这里不传 overwrite：目标冲突已在调用方
+   * 处理，rename 若再遇到已存在的目标必须报错，不能递归删除它。删除不用回收站：
+   * 这是移动语义，源位置的内容已经复制到目标，再进回收站只会留下无用副本。
+   * copy 成功而 delete 失败时目标已存在、源也还在，必须把错误交给上层汇总，
+   * 并在提示里说明这一状态。
    */
   private async move(
     source: vscode.Uri,
     destination: vscode.Uri,
   ): Promise<void> {
     try {
-      await vscode.workspace.fs.rename(source, destination, {
-        overwrite: true,
-      });
+      await vscode.workspace.fs.rename(source, destination);
     } catch (error) {
       if (!isCrossDeviceError(error)) {
         throw error;
@@ -580,7 +629,7 @@ export class FileOperationHandlers {
         `[File Operations] Rename across devices, falling back to copy: ${source.fsPath} -> ${destination.fsPath}`,
       );
       await vscode.workspace.fs.copy(source, destination, {
-        overwrite: true,
+        overwrite: false,
       });
       try {
         await vscode.workspace.fs.delete(source, {
@@ -592,7 +641,12 @@ export class FileOperationHandlers {
           `[File Operations] Copied but failed to remove source ${source.fsPath}:`,
           deleteError,
         );
-        throw deleteError;
+        throw new Error(
+          vscode.l10n.t(
+            "Copied to the destination, but failed to remove the source: {0}",
+            getErrorMessage(deleteError),
+          ),
+        );
       }
     }
   }
@@ -615,30 +669,45 @@ export class FileOperationHandlers {
     if (failures.length === 0 && skipped === 0) {
       return;
     }
+
+    const skipMessage =
+      skipped === 1
+        ? vscode.l10n.t(
+            "1 item was skipped: the target is the source or inside it",
+          )
+        : vscode.l10n.t(
+            "{0} items were skipped: the target is the source or inside it",
+            String(skipped),
+          );
+
     if (failures.length === 0) {
-      void vscode.window.showWarningMessage(
-        vscode.l10n.t(
-          "Skipped {0} items: the target is the source or inside it",
-          String(skipped),
-        ),
-      );
+      void vscode.window.showWarningMessage(skipMessage);
       return;
     }
 
     const reason = getErrorMessage(failures[0]);
-    const base =
-      failures.length === 1
-        ? vscode.l10n.t("Paste failed: {0}", reason)
+    if (failures.length === 1) {
+      vscode.window.showErrorMessage(
+        skipped > 0
+          ? vscode.l10n.t("Paste failed: {0}. {1}", reason, skipMessage)
+          : vscode.l10n.t("Paste failed: {0}", reason),
+      );
+      return;
+    }
+    vscode.window.showErrorMessage(
+      skipped > 0
+        ? vscode.l10n.t(
+            "{0} items failed to paste: {1}. {2}",
+            String(failures.length),
+            reason,
+            skipMessage,
+          )
         : vscode.l10n.t(
             "{0} items failed to paste: {1}",
             String(failures.length),
             reason,
-          );
-    const message =
-      skipped > 0
-        ? `${base} ${vscode.l10n.t("({0} skipped)", String(skipped))}`
-        : base;
-    vscode.window.showErrorMessage(message);
+          ),
+    );
   }
 
   /**

@@ -6,7 +6,10 @@
  * URI 的 path：URI 的百分号编码与末尾斜杠差异会让字符串比较失真。
  */
 
-/** 去掉末尾分隔符；根路径（"\\" 或 "C:\\"）保留，避免把根当成空串 */
+/**
+ * 去掉末尾分隔符，使 "C:\\" 与 "C:" 的比较结果一致。
+ * 单字符根路径 "\\" 去掉后会变成空串，导致它看起来是任何路径的父级，故原样返回。
+ */
 function trimTrailingSeparator(path: string): string {
   return path.length > 1 ? path.replace(/[\\/]+$/, "") : path;
 }

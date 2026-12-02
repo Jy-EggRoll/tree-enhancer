@@ -200,16 +200,19 @@
       {
         "command": "tree-enhancer.copy",
         "key": "ctrl+c",
+        "mac": "cmd+c",
         "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
       },
       {
         "command": "tree-enhancer.cut",
         "key": "ctrl+x",
+        "mac": "cmd+x",
         "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
       },
       {
         "command": "tree-enhancer.paste",
         "key": "ctrl+v",
+        "mac": "cmd+v",
         "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
       },
       {
@@ -306,7 +309,7 @@
         {
           "command": "tree-enhancer.paste",
           "group": "4_clipboard@3",
-          "when": "view == tree-enhancer.terminalExplorer && viewItem == folder"
+          "when": "view == tree-enhancer.terminalExplorer"
         },
         {
           "command": "tree-enhancer.copyPath",
