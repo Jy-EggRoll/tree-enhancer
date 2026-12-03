@@ -15,6 +15,8 @@ import {
   __getMessages,
   __reset,
   __setConfig,
+  __pendErrorResponse,
+  __resolveErrorResponse,
   __setDeleteError,
   __setErrorResponse,
   __setVirtualFs,
@@ -23,12 +25,9 @@ import {
 } from "../vscodeStub";
 
 /**
- * 删除失败的统一提示。
- *
- * 回归动机：此前回收站失败会先弹「是否彻底删除」，用户确认后才看到真正的错误，
- * 且提示按错误码分成四类、各带一段建议。现在只提示一句原始原因，详情写日志，
- * 并在提示里附带「彻底删除」按钮；彻底删除自身失败时只报原因，不再附带按钮，
- * 否则按钮会重新触发同一个失败。
+ * 删除失败提示：只给一句原始原因，回收站失败时附带「彻底删除」按钮；
+ * 彻底删除自身失败不再附带按钮，避免按钮反复触发同一失败。
+ * 批量失败合并为一条提示，提示不阻塞删除命令返回。
  */
 
 const file = (name: string, size = 1): VirtualEntry => ({
@@ -173,6 +172,32 @@ describe("删除失败", () => {
       /ENOENT/,
     );
   });
+
+  test("带按钮的提示未关闭时，删除命令仍返回，按钮之后仍生效", async () => {
+    setup();
+    __setVirtualFs("/root", [file("a.txt"), file("b.txt")]);
+    __setDeleteError("/root/a.txt", new Error("EACCES: denied a"), true);
+    __setDeleteError("/root/b.txt", new Error("EACCES: denied b"), true);
+    __pendErrorResponse();
+    __setWarningResponse("Delete Permanently");
+    const { state, handlers } = createHandlers();
+
+    const completed = await Promise.race([
+      handlers.delete([treeItem("a.txt"), treeItem("b.txt")]).then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 50)),
+    ]);
+
+    assert.equal(completed, true);
+    assert.deepEqual(__getDeleteCalls(), [
+      { path: "/root/a.txt", useTrash: true },
+      { path: "/root/b.txt", useTrash: true },
+    ]);
+    assert.equal(state.refreshed, 1);
+
+    __resolveErrorResponse("Delete Permanently");
+    await flushAsync();
+    assert.equal(__getDeleteCalls().length, 4);
+  });
 });
 
 describe("键位清单", () => {
@@ -194,7 +219,7 @@ describe("键位清单", () => {
     assert.deepEqual(binding, {
       command: "tree-enhancer.deletePermanently",
       key: "shift+delete",
-      mac: "ctrl+cmd+backspace",
+      mac: "cmd+alt+backspace",
       when: "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus",
     });
   });

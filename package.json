@@ -200,7 +200,7 @@
       {
         "command": "tree-enhancer.deletePermanently",
         "key": "shift+delete",
-        "mac": "ctrl+cmd+backspace",
+        "mac": "cmd+alt+backspace",
         "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
       },
       {

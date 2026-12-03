@@ -789,6 +789,7 @@ export class FileOperationHandlers {
 
   /**
    * 报告删除失败：界面只给一句原始原因，详情写日志，文件保持原样。
+   * 所有删除结束后统一报告，避免批量失败时逐项叠加提示。
    * 回收站失败时附带「彻底删除」按钮；彻底删除自身再失败时不再附带，
    * 否则按钮会重新触发同一个失败，形成循环。
    */
@@ -818,7 +819,8 @@ export class FileOperationHandlers {
       return;
     }
 
-    // 不等待提示关闭：带按钮的通知会一直停留，等待会让批量删除的后续项卡住。
+    // 提示在删除循环结束后弹出，不会挡住后续项；这里不等用户关闭：
+    // 带按钮的通知会停留到用户处理，await 会让命令一直挂起。
     const action = vscode.l10n.t("Delete Permanently");
     void vscode.window.showErrorMessage(message, action).then((choice) => {
       if (choice === action) {

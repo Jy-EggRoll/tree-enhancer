@@ -32,6 +32,10 @@ let errorActions: string[][] = [];
 let warningResponse: string | undefined;
 let errorResponse: string | undefined;
 
+/** 为 true 时错误提示保持未关闭，直到测试调用 __resolveErrorResponse */
+let errorResponsePending = false;
+let resolvePendingError: ((response: string | undefined) => void) | undefined;
+
 export function __getMessages() {
   return { error: errorMessages, warning: warningMessages };
 }
@@ -49,6 +53,21 @@ export function __setWarningResponse(response: string | undefined) {
 /** 设置 showErrorMessage 的返回值；用于模拟用户点击提示里的按钮 */
 export function __setErrorResponse(response: string | undefined) {
   errorResponse = response;
+  errorResponsePending = false;
+}
+
+/** 让错误提示保持打开，直到调用 __resolveErrorResponse */
+export function __pendErrorResponse() {
+  errorResponsePending = true;
+  resolvePendingError = undefined;
+}
+
+/** 关闭待处理的错误提示，并返回用户点击的按钮文案 */
+export function __resolveErrorResponse(response: string | undefined) {
+  errorResponsePending = false;
+  const resolve = resolvePendingError;
+  resolvePendingError = undefined;
+  resolve?.(response);
 }
 
 /** 供测试注入的 asRelativePath 结果覆盖表 */
@@ -130,6 +149,8 @@ export function __reset() {
   errorActions = [];
   warningResponse = undefined;
   errorResponse = undefined;
+  errorResponsePending = false;
+  resolvePendingError = undefined;
   __resetFs();
 }
 
@@ -748,6 +769,11 @@ export const window = {
   ): Thenable<string | undefined> {
     errorMessages.push(message);
     errorActions.push(items);
+    if (errorResponsePending) {
+      return new Promise<string | undefined>((resolve) => {
+        resolvePendingError = resolve;
+      });
+    }
     return Promise.resolve(errorResponse);
   },
 
