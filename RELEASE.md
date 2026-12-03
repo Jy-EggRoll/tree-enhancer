@@ -1,52 +1,15 @@
 # Release
 
-This project publishes stable versions to the Visual Studio Marketplace from GitHub Actions.
+发布由 GitHub Actions 在推送版本标签时执行。
 
 ## Marketplace token
 
-Create an Azure DevOps Personal Access Token with Marketplace `Manage` scope, then add it to the GitHub repository as an Actions secret named `VSCE_PAT`.
+在 [Azure DevOps](https://dev.azure.com) 创建 Personal Access Token，作用域选择 Marketplace (Manage)，保存为仓库的 Actions secret `VSCE_PAT`。`publish.yml` 只检查该变量是否存在，缺失时报错，不会代为申请或校验作用域。
 
-VS Code's official CI guidance recommends `VSCE_PAT` because `vsce` reads this environment variable automatically during `vsce publish`.
+## 发版步骤
 
-References:
+1. 修改 `package.json` 的 `version`。
+2. 在 `CHANGELOG.md` 中写对应版本的条目。
+3. 创建与 `package.json` 同号的标签并推送：`git tag 3.0.0 && git push origin 3.0.0`。
 
-- https://code.visualstudio.com/api/working-with-extensions/publishing-extension
-- https://code.visualstudio.com/api/working-with-extensions/continuous-integration
-
-## Stable release
-
-1. Update `version` in `package.json`.
-2. Update `CHANGELOG.md` with the changes.
-3. Run the same checks that CI runs:
-
-```sh
-pnpm install
-pnpm run test
-pnpm run l10n:check
-pnpm run l10n:parity
-pnpm run format:check
-pnpm run package
-```
-
-`l10n:check` regenerates the l10n bundles and fails when they differ from what is committed, so run it on a clean working tree. The `setup` composite action used by both workflows runs exactly this list, so a local run mirrors CI.
-
-4. Commit the changes.
-5. Create and push a SemVer tag that matches `package.json` exactly:
-
-```sh
-git tag 1.10.2
-git push origin 1.10.2
-```
-
-The `Publish Extension` workflow will:
-
-- run the same check suite as CI (unit tests, l10n checks, formatting, build)
-- verify that the tag equals `package.json` version
-- package a `.vsix`
-- publish to the VS Code Marketplace using `VSCE_PAT`
-- create a GitHub Release whose notes are the `CHANGELOG.md` section for that version, with installation instructions appended
-- attach the `.vsix` to the release
-
-## Development package
-
-Push a development tag like `1.10.2.dev.1`, or run the `Package Extension` workflow manually. Development packages are uploaded to GitHub artifacts/releases only and are not published to the Marketplace.
+工作流会校验标签与 `package.json` 版本一致，随后打包、发布并创建 GitHub Release。

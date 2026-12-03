@@ -44,6 +44,10 @@ export class SelectionMonitor implements vscode.Disposable {
   /**
    * 刷新当前文件的状态栏信息并重置超时
    * 供文件变更事件回调与配置监听（日期格式/大小单位/消失延迟等）调用
+   *
+   * 调用处有意不加 await：调用方都是同步事件回调，这次刷新只影响状态栏，
+   * 等待没有收益；handleFileSelected 内部已捕获异常，失败只记日志，
+   * 不会以未处理的 Promise 拒绝形式冒出。
    */
   public async refreshCurrentFile(): Promise<void> {
     if (!this.enabled) {
