@@ -11,6 +11,7 @@
 - 终端文件浏览器：独立侧边栏中的自定义文件树，始终追随当前终端的工作目录（CWD）。切换终端时树自动跟随切换，是您“终端的文件管理器”。
 
   - 支持新建文件 / 新建文件夹、重命名、删除（回收站与彻底删除），支持多选批量删除
+  - 支持复制、剪切、粘贴（Ctrl+C / Ctrl+X / Ctrl+V，macOS 为 Cmd），同名规则遵循 `explorer.incrementalNaming`；原地粘贴生成副本，剪切遇到同名项不覆盖；Shift+Delete 彻底删除（macOS 为 Cmd+Option+Backspace）
   - 支持复制路径（右键菜单，单选/多选批量复制，双引号包裹可选）
   - 支持拖放：树内移动文件，或从系统拖入文件进行上传
   - 远程模式下支持将文件下载到本地
@@ -104,6 +105,7 @@
 - Terminal File Explorer: A custom file tree in an independent sidebar that always follows the working directory (CWD) of the current terminal. The tree switches automatically when you switch terminals — it is your "file manager for the terminal".
 
   - Create new files / new folders, rename, delete (Move to Trash and Delete Permanently), with multi-select batch delete support
+  - Copy, cut, and paste (Ctrl+C / Ctrl+X / Ctrl+V; Cmd on macOS), with same-name handling following `explorer.incrementalNaming`; pasting in place creates a copy, cut does not overwrite an existing same-name item, and Shift+Delete deletes permanently (Cmd+Option+Backspace on macOS)
   - Copy path from the context menu, with single or multi-select batch copy (double-quote wrapping optional)
   - Drag and drop support: move files within the tree, or drag files in from your system to upload
   - In remote mode, files can be downloaded to your local machine

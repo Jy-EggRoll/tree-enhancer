@@ -8,6 +8,8 @@ src/
 out/
 node_modules/
 .gitignore
+# Prettier 配置只在开发期使用，运行期不读取
+.prettierignore
 **/tsconfig.json
 **/eslint.config.mjs
 **/*.ts
