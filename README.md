@@ -64,6 +64,8 @@
 | `tree-enhancer.statusBar.dismissDelay`               | `10`                  | 文件夹大小计算结果在状态栏自动消失的延迟时间（秒），设为 `0` 不自动消失                                                           |
 | `tree-enhancer.statusBar.template`                   | 默认模板              | 文件夹计算结果在状态栏的显示模板，支持 `{folderName}`、`{totalSize}`、`{fileCount}`、`{folderCount}`、`{modifiedTime}` 占位符     |
 
+快捷键可在「键盘快捷方式」中搜索 `Tree Enhancer` 修改。
+
 ## 贡献与本地化
 
 欢迎任何形式的贡献，尤其是本地化支持。
@@ -154,6 +156,8 @@ You can search for `tree-enhancer` in VSCode Settings to locate the configuratio
 | `tree-enhancer.statusBar.fileInfoEnabled`            | `false`               | Whether to automatically show file info in the status bar when opening or switching files (off by default; enable explicitly in settings)                                                                                                         |
 | `tree-enhancer.statusBar.dismissDelay`               | `10`                  | Delay (in seconds) before the folder calculation result automatically disappears from the status bar; set to `0` to keep it until closed manually                                                                                                 |
 | `tree-enhancer.statusBar.template`                   | Default template      | Display template for folder calculation results in the status bar, supporting `{folderName}`, `{totalSize}`, `{fileCount}`, `{folderCount}`, `{modifiedTime}` placeholders                                                                        |
+
+Keybindings can be changed by searching for `Tree Enhancer` in Keyboard Shortcuts.
 
 ## Contribution and Localization
 

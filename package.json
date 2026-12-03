@@ -198,6 +198,12 @@
         "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
       },
       {
+        "command": "tree-enhancer.deletePermanently",
+        "key": "shift+delete",
+        "mac": "ctrl+cmd+backspace",
+        "when": "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus"
+      },
+      {
         "command": "tree-enhancer.copy",
         "key": "ctrl+c",
         "mac": "cmd+c",

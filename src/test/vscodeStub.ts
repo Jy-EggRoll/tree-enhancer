@@ -25,16 +25,30 @@ let configStore: Record<string, Record<string, unknown>> = {};
 let errorMessages: string[] = [];
 let warningMessages: string[] = [];
 
-/** 模态警告的返回值（模拟用户点击某个按钮） */
+/** 每条错误提示携带的按钮文案，与 errorMessages 按下标对应 */
+let errorActions: string[][] = [];
+
+/** 模态警告与错误提示的返回值（模拟用户点击某个按钮） */
 let warningResponse: string | undefined;
+let errorResponse: string | undefined;
 
 export function __getMessages() {
   return { error: errorMessages, warning: warningMessages };
 }
 
+/** 取每条错误提示携带的按钮文案 */
+export function __getErrorActions() {
+  return errorActions;
+}
+
 /** 设置 showWarningMessage 的返回值；undefined 表示用户关闭对话框 */
 export function __setWarningResponse(response: string | undefined) {
   warningResponse = response;
+}
+
+/** 设置 showErrorMessage 的返回值；用于模拟用户点击提示里的按钮 */
+export function __setErrorResponse(response: string | undefined) {
+  errorResponse = response;
 }
 
 /** 供测试注入的 asRelativePath 结果覆盖表 */
@@ -113,7 +127,9 @@ export function __reset() {
   commandErrors = {};
   errorMessages = [];
   warningMessages = [];
+  errorActions = [];
   warningResponse = undefined;
+  errorResponse = undefined;
   __resetFs();
 }
 
@@ -263,8 +279,8 @@ let renameCalls: Array<{
   overwrite: boolean;
 }> = [];
 
-/** 按路径注入删除失败 */
-let deleteErrors = new Map<string, unknown>();
+/** 按路径注入删除失败；onlyUseTrash 用于只让回收站删除失败、彻底删除成功 */
+let deleteErrors = new Map<string, { error: unknown; onlyUseTrash: boolean }>();
 
 /** 按源路径注入复制/重命名失败，用于覆盖跨挂载回退等分支 */
 let copyErrors = new Map<string, unknown>();
@@ -323,8 +339,12 @@ export function __getRenameCalls(): Array<{
 }
 
 /** 让指定路径的 fs.delete 抛出给定错误 */
-export function __setDeleteError(path: string, error: unknown): void {
-  deleteErrors.set(path, error);
+export function __setDeleteError(
+  path: string,
+  error: unknown,
+  onlyUseTrash = false,
+): void {
+  deleteErrors.set(path, { error, onlyUseTrash });
 }
 
 /** 让指定源路径的 fs.copy 抛出给定错误 */
@@ -514,8 +534,11 @@ export const workspace = {
           useTrash: options?.useTrash === true,
         });
         const injected = deleteErrors.get(uri.path);
-        if (injected !== undefined) {
-          throw injected;
+        if (
+          injected !== undefined &&
+          (!injected.onlyUseTrash || options?.useTrash === true)
+        ) {
+          throw injected.error;
         }
         if (!virtualNodes.has(uri.path)) {
           throwNodeError(uri, "ENOENT");
@@ -721,10 +744,11 @@ export const window = {
 
   showErrorMessage(
     message: string,
-    ..._items: string[]
+    ...items: string[]
   ): Thenable<string | undefined> {
     errorMessages.push(message);
-    return Promise.resolve(undefined);
+    errorActions.push(items);
+    return Promise.resolve(errorResponse);
   },
 
   /**

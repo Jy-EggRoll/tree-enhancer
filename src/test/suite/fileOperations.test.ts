@@ -1,5 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import * as vscode from "vscode";
 
@@ -10,10 +11,12 @@ import type {
 } from "../../terminalExplorer/treeDataProvider";
 import {
   __getDeleteCalls,
+  __getErrorActions,
   __getMessages,
   __reset,
   __setConfig,
   __setDeleteError,
+  __setErrorResponse,
   __setVirtualFs,
   __setWarningResponse,
   type VirtualEntry,
@@ -24,7 +27,8 @@ import {
  *
  * 回归动机：此前回收站失败会先弹「是否彻底删除」，用户确认后才看到真正的错误，
  * 且提示按错误码分成四类、各带一段建议。现在只提示一句原始原因，详情写日志，
- * 文件保持原样。
+ * 并在提示里附带「彻底删除」按钮；彻底删除自身失败时只报原因，不再附带按钮，
+ * 否则按钮会重新触发同一个失败。
  */
 
 const file = (name: string, size = 1): VirtualEntry => ({
@@ -60,8 +64,13 @@ function setup(): void {
   __setConfig({ explorer: { confirmDelete: false } });
 }
 
+/** 提示里的按钮点击走微任务链，断言前需要让回调跑完 */
+function flushAsync(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
+}
+
 describe("删除失败", () => {
-  test("移至回收站失败：只提示一句原始原因，文件保留，不追问彻底删除", async () => {
+  test("移至回收站失败：提示一句原因并附带彻底删除按钮，文件保留", async () => {
     setup();
     __setVirtualFs("/root", [file("a.txt")]);
     __setDeleteError(
@@ -77,6 +86,7 @@ describe("删除失败", () => {
     assert.deepEqual(error, [
       "Delete failed: EACCES: permission denied, unlink '/root/a.txt'",
     ]);
+    assert.deepEqual(__getErrorActions(), [["Delete Permanently"]]);
     assert.equal(
       (await vscode.workspace.fs.stat(vscode.Uri.file("/root/a.txt"))).size,
       1,
@@ -87,7 +97,35 @@ describe("删除失败", () => {
     assert.equal(state.refreshed, 1);
   });
 
-  test("彻底删除失败：同样只提示一句原始原因", async () => {
+  test("点击彻底删除按钮：经确认后直接删除该文件", async () => {
+    setup();
+    __setVirtualFs("/root", [file("a.txt")]);
+    __setDeleteError(
+      "/root/a.txt",
+      new Error("ENOTSUP: provider does not support trash"),
+      true,
+    );
+    __setErrorResponse("Delete Permanently");
+    __setWarningResponse("Delete Permanently");
+    const { handlers } = createHandlers();
+
+    await handlers.delete([treeItem("a.txt")]);
+    await flushAsync();
+
+    assert.deepEqual(__getMessages().warning, [
+      "Are you sure you want to delete file a.txt?",
+    ]);
+    assert.deepEqual(__getDeleteCalls(), [
+      { path: "/root/a.txt", useTrash: true },
+      { path: "/root/a.txt", useTrash: false },
+    ]);
+    await assert.rejects(
+      async () => vscode.workspace.fs.stat(vscode.Uri.file("/root/a.txt")),
+      /ENOENT/,
+    );
+  });
+
+  test("彻底删除失败：只提示一句原因，不再附带按钮", async () => {
     setup();
     __setVirtualFs("/root", [file("a.txt")]);
     __setDeleteError(
@@ -99,11 +137,66 @@ describe("删除失败", () => {
 
     await handlers.deletePermanently([treeItem("a.txt")]);
 
-    const { error } = __getMessages();
-    assert.deepEqual(error, ["Delete failed: EPERM: operation not permitted"]);
+    assert.deepEqual(__getMessages().error, [
+      "Delete failed: EPERM: operation not permitted",
+    ]);
+    assert.deepEqual(__getErrorActions(), [[]]);
     assert.deepEqual(__getDeleteCalls(), [
       { path: "/root/a.txt", useTrash: false },
     ]);
+  });
+
+  test("多选回收站失败：合并为一条提示，按钮作用于全部失败项", async () => {
+    setup();
+    __setVirtualFs("/root", [file("a.txt"), file("b.txt")]);
+    __setDeleteError("/root/a.txt", new Error("EACCES: denied a"), true);
+    __setDeleteError("/root/b.txt", new Error("EACCES: denied b"), true);
+    __setErrorResponse("Delete Permanently");
+    __setWarningResponse("Delete Permanently");
+    const { handlers } = createHandlers();
+
+    await handlers.delete([treeItem("a.txt"), treeItem("b.txt")]);
+
+    assert.deepEqual(__getMessages().error, [
+      "2 items failed to delete: EACCES: denied a",
+    ]);
+    assert.deepEqual(__getErrorActions(), [["Delete Permanently"]]);
+    await flushAsync();
+    assert.deepEqual(__getDeleteCalls(), [
+      { path: "/root/a.txt", useTrash: true },
+      { path: "/root/b.txt", useTrash: true },
+      { path: "/root/a.txt", useTrash: false },
+      { path: "/root/b.txt", useTrash: false },
+    ]);
+    await assert.rejects(
+      async () => vscode.workspace.fs.stat(vscode.Uri.file("/root/b.txt")),
+      /ENOENT/,
+    );
+  });
+});
+
+describe("键位清单", () => {
+  test("彻底删除使用 VS Code 官方默认键位", () => {
+    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
+      contributes: {
+        keybindings: Array<{
+          command: string;
+          key: string;
+          mac?: string;
+          when: string;
+        }>;
+      };
+    };
+    const binding = pkg.contributes.keybindings.find(
+      (entry) => entry.command === "tree-enhancer.deletePermanently",
+    );
+
+    assert.deepEqual(binding, {
+      command: "tree-enhancer.deletePermanently",
+      key: "shift+delete",
+      mac: "ctrl+cmd+backspace",
+      when: "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus",
+    });
   });
 });
 

@@ -85,6 +85,7 @@
   "[Terminal Explorer] Terminal opened": "[终端浏览器] 终端已打开",
   "[Terminal Explorer] Terminal tracking started": "[终端浏览器] 终端追踪已启动",
   "{0} has unsaved changes. Renaming will abandon them. Continue?": "{0} 有未保存的更改，重命名将丢弃这些修改。是否继续？",
+  "{0} items failed to delete: {1}": "{0} 项删除失败：{1}",
   "{0} items failed to paste: {1}": "{0} 项粘贴失败：{1}",
   "{0} items failed to paste: {1}. {2}": "{0} 项粘贴失败：{1}。{2}",
   "{0} items were skipped: the target is the source or inside it": "已跳过 {0} 项：目标就是源本身或位于源目录内"

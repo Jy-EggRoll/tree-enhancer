@@ -26,6 +26,14 @@ function isCrossDeviceError(error: unknown): boolean {
 }
 
 /**
+ * 单项删除失败。保留条目本身，便于用户从提示里直接改走彻底删除。
+ */
+interface DeleteFailure {
+  item: TerminalFileTreeItem;
+  error: unknown;
+}
+
+/**
  * 文件操作命令处理器。
  * 为终端文件浏览器提供新建、重命名、删除、下载等基础文件操作。
  * 支持多选批量操作（仅适用于 delete、deletePermanently、download）。
@@ -743,63 +751,80 @@ export class FileOperationHandlers {
       }
     }
 
-    // 逐个删除
+    const failures: DeleteFailure[] = [];
     for (const item of items) {
-      if (options.useTrash) {
-        await this.deleteUsingTrash(item);
-      } else {
-        await this.deleteDirect(item);
+      const error = await this.deleteItem(item, options.useTrash);
+      if (error !== undefined) {
+        failures.push({ item, error });
       }
     }
 
     this.treeProvider.refresh();
+    if (failures.length > 0) {
+      this.reportDeleteFailures(failures, options.useTrash);
+    }
   }
 
   /**
-   * 尝试移至回收站。
+   * 删除单项，返回失败原因；成功时返回 undefined。
    *
    * 公开 API 没有「该位置不支持回收站」的专用 code：这类失败与权限不足、连接中断
    * 一样只表现为通用错误，能区分的只有会随界面语言变化的文本，无法可靠判断。
-   * 因此失败只报原始原因，永久删除由用户通过「彻底删除」命令显式触发。
+   * 因此回收站失败时保留原始原因，并在提示里提供「彻底删除」入口，由用户显式选择。
    */
-  private async deleteUsingTrash(item: TerminalFileTreeItem): Promise<void> {
-    try {
-      await vscode.workspace.fs.delete(item.uri, {
-        recursive: item.isDirectory,
-        useTrash: true,
-      });
-    } catch (error) {
-      this.reportDeleteFailure(item, error);
-    }
-  }
-
-  /**
-   * 报告删除失败：界面只给一句原始原因，文件本身保持原样。
-   */
-  private reportDeleteFailure(
+  private async deleteItem(
     item: TerminalFileTreeItem,
-    error: unknown,
-  ): void {
-    const reason = getErrorMessage(error);
-    log.error(
-      `[File Operations] Failed to delete ${this.getName(item)}:`,
-      error,
-    );
-    vscode.window.showErrorMessage(vscode.l10n.t("Delete failed: {0}", reason));
-  }
-
-  /**
-   * 直接永久删除（不经过回收站）
-   */
-  private async deleteDirect(item: TerminalFileTreeItem): Promise<void> {
+    useTrash: boolean,
+  ): Promise<unknown | undefined> {
     try {
       await vscode.workspace.fs.delete(item.uri, {
         recursive: item.isDirectory,
-        useTrash: false,
+        useTrash,
       });
+      return undefined;
     } catch (error) {
-      this.reportDeleteFailure(item, error);
+      return error;
     }
+  }
+
+  /**
+   * 报告删除失败：界面只给一句原始原因，详情写日志，文件保持原样。
+   * 回收站失败时附带「彻底删除」按钮；彻底删除自身再失败时不再附带，
+   * 否则按钮会重新触发同一个失败，形成循环。
+   */
+  private reportDeleteFailures(
+    failures: DeleteFailure[],
+    offerPermanentDelete: boolean,
+  ): void {
+    for (const { item, error } of failures) {
+      log.error(
+        `[File Operations] Failed to delete ${this.getName(item)}:`,
+        error,
+      );
+    }
+
+    const reason = getErrorMessage(failures[0].error);
+    const message =
+      failures.length === 1
+        ? vscode.l10n.t("Delete failed: {0}", reason)
+        : vscode.l10n.t(
+            "{0} items failed to delete: {1}",
+            String(failures.length),
+            reason,
+          );
+
+    if (!offerPermanentDelete) {
+      void vscode.window.showErrorMessage(message);
+      return;
+    }
+
+    // 不等待提示关闭：带按钮的通知会一直停留，等待会让批量删除的后续项卡住。
+    const action = vscode.l10n.t("Delete Permanently");
+    void vscode.window.showErrorMessage(message, action).then((choice) => {
+      if (choice === action) {
+        void this.deletePermanently(failures.map(({ item }) => item));
+      }
+    });
   }
 
   /**

@@ -85,6 +85,7 @@
   "[Terminal Explorer] Terminal opened": "[Terminal Explorer] Terminal opened",
   "[Terminal Explorer] Terminal tracking started": "[Terminal Explorer] Terminal tracking started",
   "{0} has unsaved changes. Renaming will abandon them. Continue?": "{0} has unsaved changes. Renaming will abandon them. Continue?",
+  "{0} items failed to delete: {1}": "{0} items failed to delete: {1}",
   "{0} items failed to paste: {1}": "{0} items failed to paste: {1}",
   "{0} items failed to paste: {1}. {2}": "{0} items failed to paste: {1}. {2}",
   "{0} items were skipped: the target is the source or inside it": "{0} items were skipped: the target is the source or inside it"
