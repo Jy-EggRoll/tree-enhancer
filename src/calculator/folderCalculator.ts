@@ -4,18 +4,6 @@ import { getErrorMessage, getLogger } from "../utils/func";
 const log = getLogger();
 import { FolderCalculationResult } from "../types";
 
-/**
- * 进度回调：已成功统计的文件数与已发现的目录数。
- *
- * 用两个数字而不是对象，是因为回调按文件逐个触发；大目录下每个文件多分配
- * 一个对象会成为可观的垃圾回收压力。遍历层只负责在每次文件系统调用完成后
- * 上报一次，刷新频率由调用方决定（状态栏不适合按文件逐个刷新）。
- */
-export type FolderProgressCallback = (
-  fileCount: number,
-  folderCount: number,
-) => void;
-
 export class CalculationCancelledError extends Error {
   constructor() {
     super("Calculation cancelled");
@@ -49,8 +37,6 @@ const MAX_CONCURRENCY = 16;
  */
 interface WalkState {
   readonly token?: vscode.CancellationToken;
-  /** 进度上报；回调抛错后置空，避免逐文件重复写日志 */
-  onProgress?: FolderProgressCallback;
   /** 已派发但尚未完成的任务数，归零即整棵树遍历完毕 */
   pending: number;
   /** 待读取的目录（后进先出，使遍历近似深度优先，队列不会随树宽膨胀） */
@@ -77,7 +63,6 @@ export class FolderCalculator {
   public static async calculate(
     folderUri: vscode.Uri,
     token?: vscode.CancellationToken,
-    onProgress?: FolderProgressCallback,
   ): Promise<FolderCalculationResult> {
     const startTime = Date.now();
     this.throwIfCancelled(token);
@@ -86,7 +71,6 @@ export class FolderCalculator {
 
     const state: WalkState = {
       token,
-      onProgress,
       pending: 0,
       dirQueue: [],
       fileQueue: [],
@@ -187,7 +171,6 @@ export class FolderCalculator {
         vscode.workspace.fs.readDirectory(uri),
       );
       this.dispatch(state, uri, entries);
-      this.reportProgress(state);
     } catch (error) {
       if (error instanceof CalculationCancelledError) {
         throw error;
@@ -215,7 +198,6 @@ export class FolderCalculator {
       );
       state.totalSize += stat.size;
       state.fileCount++;
-      this.reportProgress(state);
     } catch (error) {
       if (error instanceof CalculationCancelledError) {
         throw error;
@@ -295,29 +277,6 @@ export class FolderCalculator {
       state.fileQueue.length > 0
     ) {
       this.wakeAll(state);
-    }
-  }
-
-  /**
-   * 上报一次进度。放在遍历路径上，因此只做读取字段与调用回调这类常数开销；
-   * 取消后不再回调，让调用方能据此停止刷新状态栏。
-   * 回调失败只可能是展示层的问题，不能把整次计算一起拖垮。
-   */
-  private static reportProgress(state: WalkState): void {
-    const onProgress = state.onProgress;
-    if (!onProgress || state.token?.isCancellationRequested) {
-      return;
-    }
-    try {
-      onProgress(state.fileCount, state.folderCount);
-    } catch (error) {
-      state.onProgress = undefined;
-      log.warn(
-        vscode.l10n.t(
-          "[Folder Calculator] Progress callback failed, progress reporting disabled: {0}",
-          getErrorMessage(error),
-        ),
-      );
     }
   }
 

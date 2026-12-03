@@ -15,36 +15,30 @@ import {
 } from "../vscodeStub";
 
 /**
- * 计算命令的失败提示与进度刷新。
+ * 计算命令的失败提示与状态栏会话切换。
  *
- * 回归动机：此前计算失败只写日志并隐藏状态栏，用户看到转圈后结果凭空消失；
- * 计算中状态栏也只有文件夹名，没有已统计的文件数。
+ * 失败时必须给一句原始原因并隐藏状态栏，不能只写日志让结果凭空消失。
  */
 
-interface ProgressCall {
+interface StatusBarCall {
   folderName: string;
-  fileCount: number;
 }
 
 /** 只记录状态栏调用的替身，避免依赖真实 StatusBarItem */
 function createStatusBar() {
-  /** 每次 showCalculating 都对应一次 text 赋值，用来断言 text 不随进度变化 */
-  const textCalls: string[] = [];
-  const progressCalls: ProgressCall[] = [];
+  /** 计算期间只应调用一次：text 与 tooltip 都由这次调用写入 */
+  const calls: StatusBarCall[] = [];
   const state = { hidden: 0 };
   const manager = {
     showCalculating(folderName: string) {
-      textCalls.push(folderName);
-    },
-    updateCalculatingProgress(folderName: string, fileCount: number) {
-      progressCalls.push({ folderName, fileCount });
+      calls.push({ folderName });
     },
     showFolderResult(_text: string) {},
     hide() {
       state.hidden++;
     },
   } as unknown as StatusBarManager;
-  return { textCalls, progressCalls, state, manager };
+  return { calls, state, manager };
 }
 
 async function waitFor(
@@ -72,7 +66,7 @@ beforeEach(() => __reset());
 describe("计算失败提示", () => {
   test("失败时只提示一句原始原因，并隐藏状态栏", async () => {
     __setVirtualFs("/root", [], { fail: true });
-    const { textCalls, progressCalls, state, manager } = createStatusBar();
+    const { calls, state, manager } = createStatusBar();
 
     await new CalculateFolderCommand(manager).execute(vscode.Uri.file("/root"));
 
@@ -80,8 +74,7 @@ describe("计算失败提示", () => {
     assert.deepEqual(error, ["Calculation failed: ENOENT: /root"]);
     assert.equal(warning.length, 0);
     assert.equal(state.hidden, 1);
-    assert.deepEqual(textCalls, ["root"]);
-    assert.deepEqual(progressCalls, []);
+    assert.deepEqual(calls, [{ folderName: "root" }]);
   });
 
   test("用户取消时不报错", async () => {
@@ -101,43 +94,22 @@ describe("计算失败提示", () => {
   });
 });
 
-describe("计算进度", () => {
-  test("进度只更新 tooltip，计算过程中 text 保持不变", async () => {
-    const fileCount = 20;
-    __setVirtualFs("/root", files(fileCount));
-    const { textCalls, progressCalls, manager } = createStatusBar();
+describe("计算中的状态栏提示", () => {
+  test("计算期间只设置一次提示，text 与 tooltip 都不再更新", async () => {
+    __setFsLatency(1);
+    __setVirtualFs("/root", files(200));
+    const { calls, manager } = createStatusBar();
+    const command = new CalculateFolderCommand(manager);
 
-    // 每次 Date.now() 前进 100ms：20 次进度回调跨越 2s，
-    // 若没有节流，进度会被刷新 20 次。
-    const realNow = Date.now;
-    let clock = 1_000_000;
-    Date.now = () => {
-      clock += 100;
-      return clock;
-    };
-
-    try {
-      await new CalculateFolderCommand(manager).execute(
-        vscode.Uri.file("/root"),
-      );
-    } finally {
-      Date.now = realNow;
-    }
-
-    assert.deepEqual(textCalls, ["root"], "text 应当只在计算开始时赋值一次");
-    assert.ok(
-      progressCalls.length >= 1 && progressCalls.length <= 5,
-      `进度更新了 ${progressCalls.length} 次，节流未生效`,
+    const executing = command.execute(vscode.Uri.file("/root"));
+    await waitFor(() => fsStats.inFlight > 0);
+    assert.deepEqual(
+      calls,
+      [{ folderName: "root" }],
+      "计算开始后不应再更新状态栏",
     );
-    for (const call of progressCalls) {
-      assert.equal(call.folderName, "root");
-    }
-    for (let i = 1; i < progressCalls.length; i++) {
-      assert.ok(
-        progressCalls[i].fileCount > progressCalls[i - 1].fileCount,
-        "tooltip 里的文件数应当递增",
-      );
-    }
-    assert.ok(progressCalls.at(-1)!.fileCount > 0);
+
+    await executing;
+    assert.deepEqual(calls, [{ folderName: "root" }], "计算结束前提示不应变化");
   });
 });
