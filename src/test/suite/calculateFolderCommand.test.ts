@@ -21,25 +21,30 @@ import {
  * 计算中状态栏也只有文件夹名，没有已统计的文件数。
  */
 
-interface StatusBarCall {
+interface ProgressCall {
   folderName: string;
   fileCount: number;
 }
 
 /** 只记录状态栏调用的替身，避免依赖真实 StatusBarItem */
 function createStatusBar() {
-  const calls: StatusBarCall[] = [];
+  /** 每次 showCalculating 都对应一次 text 赋值，用来断言 text 不随进度变化 */
+  const textCalls: string[] = [];
+  const progressCalls: ProgressCall[] = [];
   const state = { hidden: 0 };
   const manager = {
-    showCalculating(folderName: string, fileCount: number) {
-      calls.push({ folderName, fileCount });
+    showCalculating(folderName: string) {
+      textCalls.push(folderName);
+    },
+    updateCalculatingProgress(folderName: string, fileCount: number) {
+      progressCalls.push({ folderName, fileCount });
     },
     showFolderResult(_text: string) {},
     hide() {
       state.hidden++;
     },
   } as unknown as StatusBarManager;
-  return { calls, state, manager };
+  return { textCalls, progressCalls, state, manager };
 }
 
 async function waitFor(
@@ -67,7 +72,7 @@ beforeEach(() => __reset());
 describe("计算失败提示", () => {
   test("失败时只提示一句原始原因，并隐藏状态栏", async () => {
     __setVirtualFs("/root", [], { fail: true });
-    const { calls, state, manager } = createStatusBar();
+    const { textCalls, progressCalls, state, manager } = createStatusBar();
 
     await new CalculateFolderCommand(manager).execute(vscode.Uri.file("/root"));
 
@@ -75,7 +80,8 @@ describe("计算失败提示", () => {
     assert.deepEqual(error, ["Calculation failed: ENOENT: /root"]);
     assert.equal(warning.length, 0);
     assert.equal(state.hidden, 1);
-    assert.deepEqual(calls, [{ folderName: "root", fileCount: 0 }]);
+    assert.deepEqual(textCalls, ["root"]);
+    assert.deepEqual(progressCalls, []);
   });
 
   test("用户取消时不报错", async () => {
@@ -96,13 +102,13 @@ describe("计算失败提示", () => {
 });
 
 describe("计算进度", () => {
-  test("状态栏显示已统计文件数，且刷新频率受限", async () => {
+  test("进度只更新 tooltip，计算过程中 text 保持不变", async () => {
     const fileCount = 20;
     __setVirtualFs("/root", files(fileCount));
-    const { calls, manager } = createStatusBar();
+    const { textCalls, progressCalls, manager } = createStatusBar();
 
     // 每次 Date.now() 前进 100ms：20 次进度回调跨越 2s，
-    // 若没有节流，状态栏会被刷新 20 次。
+    // 若没有节流，进度会被刷新 20 次。
     const realNow = Date.now;
     let clock = 1_000_000;
     Date.now = () => {
@@ -118,18 +124,20 @@ describe("计算进度", () => {
       Date.now = realNow;
     }
 
-    assert.equal(calls[0].folderName, "root");
-    assert.equal(calls[0].fileCount, 0);
+    assert.deepEqual(textCalls, ["root"], "text 应当只在计算开始时赋值一次");
     assert.ok(
-      calls.length >= 2 && calls.length <= 6,
-      `状态栏刷新了 ${calls.length} 次，节流未生效`,
+      progressCalls.length >= 1 && progressCalls.length <= 5,
+      `进度更新了 ${progressCalls.length} 次，节流未生效`,
     );
-    for (let i = 1; i < calls.length; i++) {
+    for (const call of progressCalls) {
+      assert.equal(call.folderName, "root");
+    }
+    for (let i = 1; i < progressCalls.length; i++) {
       assert.ok(
-        calls[i].fileCount > calls[i - 1].fileCount,
-        "进度里的文件数应当递增",
+        progressCalls[i].fileCount > progressCalls[i - 1].fileCount,
+        "tooltip 里的文件数应当递增",
       );
     }
-    assert.ok(calls.at(-1)!.fileCount > 0);
+    assert.ok(progressCalls.at(-1)!.fileCount > 0);
   });
 });

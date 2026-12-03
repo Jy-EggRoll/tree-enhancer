@@ -10,7 +10,7 @@ import {
 import { Formatters } from "../utils/formatters";
 import { StatusBarManager } from "../statusBarManager";
 
-/** 状态栏进度刷新间隔：每秒最多两次，避免大目录下状态栏频繁重绘 */
+/** 进度提示刷新间隔：每秒最多两次，避免大目录下状态栏悬浮提示频繁重绘 */
 const PROGRESS_UPDATE_INTERVAL_MS = 500;
 
 /**
@@ -99,7 +99,7 @@ export class CalculateFolderCommand {
     runId: number,
   ): Promise<void> {
     const folderName = folderUri.path.split("/").pop() || folderUri.path;
-    this.statusBarManager.showCalculating(folderName, 0);
+    this.statusBarManager.showCalculating(folderName);
 
     let lastProgressAt = Date.now();
     const onProgress = (fileCount: number): void => {
@@ -112,7 +112,7 @@ export class CalculateFolderCommand {
         return;
       }
       lastProgressAt = now;
-      this.statusBarManager.showCalculating(folderName, fileCount);
+      this.statusBarManager.updateCalculatingProgress(folderName, fileCount);
     };
 
     try {

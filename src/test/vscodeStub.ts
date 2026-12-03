@@ -36,6 +36,26 @@ let errorResponse: string | undefined;
 let errorResponsePending = false;
 let resolvePendingError: ((response: string | undefined) => void) | undefined;
 
+export enum StatusBarAlignment {
+  Left = 1,
+  Right = 2,
+}
+
+/** 状态栏项桩：记录 text/tooltip 与可见状态，供状态栏管理器测试断言 */
+export interface FakeStatusBarItem {
+  text: string;
+  tooltip: string | undefined;
+  command: unknown;
+  visible: boolean;
+  disposed: boolean;
+  show(): void;
+  hide(): void;
+  dispose(): void;
+}
+
+/** 已创建的状态栏项，按创建顺序排列 */
+export const statusBarItems: FakeStatusBarItem[] = [];
+
 export function __getMessages() {
   return { error: errorMessages, warning: warningMessages };
 }
@@ -151,6 +171,7 @@ export function __reset() {
   errorResponse = undefined;
   errorResponsePending = false;
   resolvePendingError = undefined;
+  statusBarItems.length = 0;
   __resetFs();
 }
 
@@ -786,6 +807,30 @@ export const l10n = {
  * 因此 createOutputChannel 一旦被调用即抛错（保持"未实现就明确报错"的约定）。
  */
 export const window = {
+  createStatusBarItem(
+    _alignment: StatusBarAlignment,
+    _priority?: number,
+  ): FakeStatusBarItem {
+    const item: FakeStatusBarItem = {
+      text: "",
+      tooltip: undefined,
+      command: undefined,
+      visible: false,
+      disposed: false,
+      show() {
+        item.visible = true;
+      },
+      hide() {
+        item.visible = false;
+      },
+      dispose() {
+        item.disposed = true;
+      },
+    };
+    statusBarItems.push(item);
+    return item;
+  },
+
   createOutputChannel(_name: string, _options?: unknown): never {
     throw new Error(
       "createOutputChannel 未在测试桩中实现：单元测试不应调用 initLogger()",

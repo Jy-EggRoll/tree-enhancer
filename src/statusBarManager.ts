@@ -48,18 +48,31 @@ export class StatusBarManager implements vscode.Disposable {
   }
 
   /**
-   * 显示文件夹计算中状态与已统计的文件数。
-   * 刷新频率由调用方控制：状态栏按文件逐个刷新会明显拖慢大目录的计算。
+   * 显示文件夹计算中状态。text 只在计算开始时设置一次：给状态栏 text 赋值
+   * 会重建图标节点，使旋转动画从头播放，因此进度只能写入 tooltip。
    */
-  public showCalculating(folderName: string, fileCount: number): void {
+  public showCalculating(folderName: string): void {
     this.clearDismissTimer();
     this.statusBarItem.text =
-      "$(loading~spin) " +
-      vscode.l10n.t("Calculating: {0} files", fileCount) +
-      ` · ${folderName}`;
+      "$(loading~spin) " + vscode.l10n.t("Calculating…") + ` · ${folderName}`;
+    this.statusBarItem.tooltip = this.formatProgress(folderName, 0);
     this.statusBarItem.show();
     this._isShowing = true;
     this.dismissEnabled = false;
+  }
+
+  /**
+   * 更新计算进度。刷新频率由调用方控制：按文件逐个刷新会明显拖慢大目录的计算。
+   */
+  public updateCalculatingProgress(
+    folderName: string,
+    fileCount: number,
+  ): void {
+    this.statusBarItem.tooltip = this.formatProgress(folderName, fileCount);
+  }
+
+  private formatProgress(folderName: string, fileCount: number): string {
+    return vscode.l10n.t("Counted {0} files", fileCount) + ` · ${folderName}`;
   }
 
   /**
