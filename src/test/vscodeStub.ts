@@ -291,6 +291,9 @@ let virtualNodes = new Map<string, VirtualEntry>();
 /** fs.delete 的调用记录，用于断言是否尝试过永久删除 */
 let deleteCalls: Array<{ path: string; useTrash: boolean }> = [];
 
+/** 等待 fs.delete 调用数达到目标值的回调 */
+let deleteCallWaiters: Array<{ count: number; resolve: () => void }> = [];
+
 /** fs.copy 与 fs.rename 的调用记录，用于断言复制/移动路径与覆盖选项 */
 let copyCalls: Array<{ source: string; target: string; overwrite: boolean }> =
   [];
@@ -324,6 +327,7 @@ export const VIRTUAL_FS_MTIME = 1700000000000;
 export function __resetFs(): void {
   virtualNodes = new Map();
   deleteCalls = [];
+  deleteCallWaiters = [];
   copyCalls = [];
   renameCalls = [];
   deleteErrors = new Map();
@@ -339,6 +343,19 @@ export function __resetFs(): void {
 /** 取 fs.delete 的调用记录 */
 export function __getDeleteCalls(): Array<{ path: string; useTrash: boolean }> {
   return deleteCalls;
+}
+
+/**
+ * 等待 fs.delete 的累计调用数达到 count。
+ * 已达标时立即返回，避免测试依赖固定时长。
+ */
+export function __waitForDeleteCalls(count: number): Promise<void> {
+  if (deleteCalls.length >= count) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    deleteCallWaiters.push({ count, resolve });
+  });
 }
 
 /** 取 fs.copy 的调用记录 */
@@ -428,6 +445,17 @@ async function fsDelay(): Promise<void> {
  * 抛出 Node 风格的错误文本，与真实 file: 方案一致：
  * 缺项为 ENOENT，类型不符为 ENOTDIR。
  */
+/** 唤醒已满足条件的删除调用等待者 */
+function notifyDeleteCallWaiters(): void {
+  deleteCallWaiters = deleteCallWaiters.filter((waiter) => {
+    if (deleteCalls.length < waiter.count) {
+      return true;
+    }
+    waiter.resolve();
+    return false;
+  });
+}
+
 function throwNodeError(
   uri: { path: string },
   code: "ENOENT" | "ENOTDIR",
@@ -554,6 +582,7 @@ export const workspace = {
           path: uri.path,
           useTrash: options?.useTrash === true,
         });
+        notifyDeleteCallWaiters();
         const injected = deleteErrors.get(uri.path);
         if (
           injected !== undefined &&

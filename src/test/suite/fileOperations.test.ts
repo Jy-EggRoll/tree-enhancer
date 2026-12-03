@@ -21,6 +21,7 @@ import {
   __setErrorResponse,
   __setVirtualFs,
   __setWarningResponse,
+  __waitForDeleteCalls,
   type VirtualEntry,
 } from "../vscodeStub";
 
@@ -182,12 +183,17 @@ describe("删除失败", () => {
     __setWarningResponse("Delete Permanently");
     const { state, handlers } = createHandlers();
 
-    const completed = await Promise.race([
-      handlers.delete([treeItem("a.txt"), treeItem("b.txt")]).then(() => true),
-      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 50)),
-    ]);
+    let returned = false;
+    const deleting = handlers
+      .delete([treeItem("a.txt"), treeItem("b.txt")])
+      .then(() => {
+        returned = true;
+      });
 
-    assert.equal(completed, true);
+    await __waitForDeleteCalls(2);
+    await flushAsync();
+
+    assert.equal(returned, true);
     assert.deepEqual(__getDeleteCalls(), [
       { path: "/root/a.txt", useTrash: true },
       { path: "/root/b.txt", useTrash: true },
@@ -196,6 +202,7 @@ describe("删除失败", () => {
 
     __resolveErrorResponse("Delete Permanently");
     await flushAsync();
+    await deleting;
     assert.equal(__getDeleteCalls().length, 4);
   });
 });
