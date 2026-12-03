@@ -343,12 +343,13 @@ export function activate(context: vscode.ExtensionContext) {
       }
 
       // 2. 文件夹计算状态栏显示相关配置：
-      //    - statusBar.template 变化 → 按最新模板重渲染当前结果
+      //    - statusBar.template / dateTimeFormat 变化 → 按最新配置重渲染当前结果
       //    - statusBar.dismissDelay 变化 → 按最新延迟重置当前倒计时
       //    - fileSizeBase 变化 → 重算当前结果与文件信息的大小单位
       const folderCalcConfigChanged =
         event.affectsConfiguration("tree-enhancer.statusBar.template") ||
         event.affectsConfiguration("tree-enhancer.statusBar.dismissDelay") ||
+        event.affectsConfiguration("tree-enhancer.dateTimeFormat") ||
         event.affectsConfiguration("tree-enhancer.fileSizeBase");
       if (folderCalcConfigChanged) {
         calculateFolderCommandHandler.refreshDisplay();
