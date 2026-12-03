@@ -5,8 +5,8 @@ import { StatusBarManager } from "../../statusBarManager";
 import { __reset, statusBarItems } from "../vscodeStub";
 
 /**
- * 回归动机：计算中的计数曾写在状态栏 text 里，每次进度刷新都重建图标节点，
- * 旋转动画只转一小段就从头播放。计数应只写 tooltip，text 在计算期间保持不变。
+ * 状态栏 text 赋值会重建图标节点，使旋转动画从头播放；
+ * 因此计数只能写入 tooltip，text 在计算期间保持不变。
  */
 
 beforeEach(() => __reset());
