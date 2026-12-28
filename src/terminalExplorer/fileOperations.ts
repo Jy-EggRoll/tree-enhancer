@@ -60,7 +60,7 @@ export class FileOperationHandlers {
         "Enter a name for the new file in {0}",
         parentDir.fsPath,
       ),
-      placeholder: "example.txt",
+      placeholder: vscode.l10n.t("example.txt"),
       validate: (value) => this.validateFileName(value, parentDir),
     });
     if (!fileName) {
@@ -98,7 +98,7 @@ export class FileOperationHandlers {
         "Enter a name for the new folder in {0}",
         parentDir.fsPath,
       ),
-      placeholder: "new-folder",
+      placeholder: vscode.l10n.t("new-folder"),
       validate: (value) => this.validateFileName(value, parentDir),
     });
     if (!folderName) {

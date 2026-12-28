@@ -1,5 +1,10 @@
 # 更新日志 | Change Log
 
+## 26.1228.1
+
+- ✨ feat: 新建文件与新建文件夹输入框的占位提示接入本地化，英文保持 `example.txt` 与 `new-folder`，简体中文显示「示例.txt」与「新建文件夹」 | Localized the placeholder hints in the new file and new folder input boxes; English keeps `example.txt` and `new-folder`, while Simplified Chinese shows "示例.txt" and "新建文件夹"
+- 🔨 chore: 版本号改用 `YY.MMDD.number` 格式，本次为 `26.1228.1` | Changed the version number format to `YY.MMDD.number`, starting with `26.1228.1`
+
 ## 3.0.0 (2026-12-03)
 
 **破坏性更新**：配置键已重命名与精简，旧键不再生效，请在 `settings.json` 中改用新键 | **Breaking Change**: configuration keys were renamed and pruned; the old keys no longer work, update `settings.json` to the new keys

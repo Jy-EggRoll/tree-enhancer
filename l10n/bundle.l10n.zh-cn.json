@@ -84,6 +84,8 @@
   "[Terminal Explorer] Terminal closed": "[终端浏览器] 终端已关闭",
   "[Terminal Explorer] Terminal opened": "[终端浏览器] 终端已打开",
   "[Terminal Explorer] Terminal tracking started": "[终端浏览器] 终端追踪已启动",
+  "example.txt": "示例.txt",
+  "new-folder": "新建文件夹",
   "{0} has unsaved changes. Renaming will abandon them. Continue?": "{0} 有未保存的更改，重命名将丢弃这些修改。是否继续？",
   "{0} items failed to delete: {1}": "{0} 项删除失败：{1}",
   "{0} items failed to paste: {1}": "{0} 项粘贴失败：{1}",

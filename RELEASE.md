@@ -10,6 +10,6 @@
 
 1. 修改 `package.json` 的 `version`。
 2. 在 `CHANGELOG.md` 中写对应版本的条目。
-3. 创建与 `package.json` 同号的标签并推送：`git tag 3.0.0 && git push origin 3.0.0`。
+3. 创建与 `package.json` 同号的标签并推送：`git tag 26.1228.1 && git push origin 26.1228.1`。
 
 工作流会校验标签与 `package.json` 版本一致，随后打包、发布并创建 GitHub Release。
