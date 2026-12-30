@@ -138,13 +138,6 @@
           "minimum": 0,
           "type": "number"
         },
-        "tree-enhancer.startupDelay": {
-          "default": 0,
-          "description": "%description.startupDelay%",
-          "maximum": 10,
-          "minimum": 0,
-          "type": "number"
-        },
         "tree-enhancer.statusBar.dismissDelay": {
           "default": 10,
           "description": "%description.statusBar.dismissDelay%",

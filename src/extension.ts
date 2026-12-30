@@ -58,8 +58,6 @@ export function activate(context: vscode.ExtensionContext) {
     ),
   );
 
-  const startupDelay = ConfigManager.getStartupDelay() * 1000;
-
   // 创建统一的状态栏管理器
   const statusBarManager = new StatusBarManager();
   context.subscriptions.push(statusBarManager);
@@ -111,9 +109,51 @@ export function activate(context: vscode.ExtensionContext) {
   // 提前构造：仅读取 files.exclude，代价很低，让终端树在激活后即可获得监控。
   const fileWatcherManager = new FileWatcherManager();
 
-  // 装饰提供者延迟启动（startupDelay），此处保留可变引用，
-  // 供下方集中式配置监听区与终端 CWD 监控访问。
-  let fileDecorationProvider: FileDecorationProvider | undefined;
+  const fileDecorationProvider = new FileDecorationProvider(fileWatcherManager);
+  context.subscriptions.push(
+    vscode.window.registerFileDecorationProvider(fileDecorationProvider),
+  );
+
+  // 工作区范围内的变更：刷新对应文件的装饰；
+  // 若是当前选中文件，一并刷新状态栏信息并重置计时
+  const onWorkspaceChange = (uri: vscode.Uri): void => {
+    fileDecorationProvider.refreshSpecific(uri);
+    log.debug(
+      vscode.l10n.t(
+        "[File Changed] {0} has been changed, corresponding file decorations have been refreshed",
+        uri.fsPath,
+      ),
+    );
+    selectionMonitor.refreshCurrentFile();
+  };
+
+  const onWorkspaceCreate = (uri: vscode.Uri): void => {
+    fileDecorationProvider.refreshSpecific(uri);
+    log.debug(
+      vscode.l10n.t(
+        "[File Created] {0} has been created, corresponding file decorations have been refreshed",
+        uri.fsPath,
+      ),
+    );
+    selectionMonitor.refreshCurrentFile();
+  };
+
+  const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
+  const workspaceWatchers = fileWatcherManager.createWorkspaceWatchers(
+    onWorkspaceChange,
+    onWorkspaceCreate,
+  );
+
+  if (workspaceFolders.length > 0) {
+    log.debug(
+      vscode.l10n.t(
+        "[File Watcher] Started watching all files in workspace: {0}",
+        workspaceFolders.map((folder) => folder.uri.fsPath).join(", "),
+      ),
+    );
+  }
+
+  workspaceWatchers.forEach((watcher) => context.subscriptions.push(watcher));
 
   // 终端文件浏览器：追踪终端 CWD 并构建自定义文件树
   // 提升为外部引用，供下方集中式配置监听区访问（未启用时为 undefined）
@@ -124,7 +164,7 @@ export function activate(context: vscode.ExtensionContext) {
   // 工作区监控器只覆盖 workspaceFolders，而终端 CWD 常在工作区之外，故必须单独失效。
   const handleCwdFsChange = (uri: vscode.Uri): void => {
     terminalTreeProvider?.refresh();
-    fileDecorationProvider?.refreshSpecific(uri);
+    fileDecorationProvider.refreshSpecific(uri);
   };
 
   if (ConfigManager.getTerminalExplorerEnabled()) {
@@ -330,9 +370,6 @@ export function activate(context: vscode.ExtensionContext) {
   // TerminalFileTreeProvider / FileDecorationProvider）不得再自行注册
   // onDidChangeConfiguration，避免再次出现"改设置需重启才生效"的漏监听问题。
   // 新增响应式设置时，在此添加对应的 affectsConfiguration 分支即可。
-  //
-  // 文件装饰提供者延迟启动（startupDelay），在上方用可选引用访问，
-  // 配置监听在延迟启动完成前就已生效。
   const configChangeDisposable = vscode.workspace.onDidChangeConfiguration(
     (event) => {
       // 1. 状态栏文件信息显示开关：实时启停，无需重启
@@ -389,7 +426,7 @@ export function activate(context: vscode.ExtensionContext) {
       //    装饰提供者每次 provideFileDecoration 都实时读取配置，
       //    只需触发重新拉取即可生效
       if (ConfigManager.isConfigChanged(event)) {
-        fileDecorationProvider?.refreshAll();
+        fileDecorationProvider.refreshAll();
         log.debug(
           vscode.l10n.t("[Config Changed] Refreshing all file decorations"),
         );
@@ -403,62 +440,6 @@ export function activate(context: vscode.ExtensionContext) {
     },
   );
   context.subscriptions.push(configChangeDisposable);
-
-  // 延迟启动文件装饰提供者
-  const startupTimer = setTimeout(() => {
-    fileDecorationProvider = new FileDecorationProvider(fileWatcherManager);
-    const providerDisposable = vscode.window.registerFileDecorationProvider(
-      fileDecorationProvider,
-    );
-
-    // 工作区范围内的变更：刷新对应文件的装饰；
-    // 若是当前选中文件，一并刷新状态栏信息并重置计时
-    const onWorkspaceChange = (uri: vscode.Uri): void => {
-      fileDecorationProvider!.refreshSpecific(uri);
-      log.debug(
-        vscode.l10n.t(
-          "[File Changed] {0} has been changed, corresponding file decorations have been refreshed",
-          uri.fsPath,
-        ),
-      );
-      selectionMonitor.refreshCurrentFile();
-    };
-
-    const onWorkspaceCreate = (uri: vscode.Uri): void => {
-      fileDecorationProvider!.refreshSpecific(uri);
-      log.debug(
-        vscode.l10n.t(
-          "[File Created] {0} has been created, corresponding file decorations have been refreshed",
-          uri.fsPath,
-        ),
-      );
-      selectionMonitor.refreshCurrentFile();
-    };
-
-    const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
-    const workspaceWatchers = fileWatcherManager.createWorkspaceWatchers(
-      onWorkspaceChange,
-      onWorkspaceCreate,
-    );
-
-    if (workspaceFolders.length > 0) {
-      log.debug(
-        vscode.l10n.t(
-          "[File Watcher] Started watching all files in workspace: {0}",
-          workspaceFolders.map((folder) => folder.uri.fsPath).join(", "),
-        ),
-      );
-    }
-
-    context.subscriptions.push(providerDisposable);
-    workspaceWatchers.forEach((watcher) => context.subscriptions.push(watcher));
-  }, startupDelay);
-
-  context.subscriptions.push({
-    dispose: () => {
-      clearTimeout(startupTimer);
-    },
-  });
 }
 
 export function deactivate() {}

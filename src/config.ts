@@ -58,7 +58,6 @@ export class ConfigManager {
         "imageFileString",
       ),
       dateTimeFormat: this.getConfigValue<string>("dateTimeFormat"),
-      startupDelay: this.getConfigValue<number>("startupDelay"),
       largeFileThreshold: this.getConfigValue<number>("largeFileThreshold"),
     };
   }
@@ -77,13 +76,6 @@ export class ConfigManager {
    */
   public static getFileSizeBase(): number {
     return this.getConfigValue<number>("fileSizeBase");
-  }
-
-  /**
-   * 获取启动延迟时间（秒）
-   */
-  public static getStartupDelay(): number {
-    return this.getConfigValue<number>("startupDelay");
   }
 
   /**
