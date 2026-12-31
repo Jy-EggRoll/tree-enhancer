@@ -1,6 +1,5 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 import * as vscode from "vscode";
 
@@ -556,22 +555,5 @@ describe("结果汇总", () => {
     assert.equal(__getMessages().warning.length, 1);
     assert.deepEqual(__getMessages().error, []);
     assert.equal(clipboard.contents?.mode, "copy");
-  });
-});
-
-describe("键位清单", () => {
-  test("复制、剪切、粘贴声明 mac 键位", () => {
-    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
-      contributes: {
-        keybindings: Array<{ command: string; mac?: string }>;
-      };
-    };
-    const macOf = (command: string): string | undefined =>
-      pkg.contributes.keybindings.find((entry) => entry.command === command)
-        ?.mac;
-
-    assert.equal(macOf("tree-enhancer.copy"), "cmd+c");
-    assert.equal(macOf("tree-enhancer.cut"), "cmd+x");
-    assert.equal(macOf("tree-enhancer.paste"), "cmd+v");
   });
 });

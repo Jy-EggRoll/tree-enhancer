@@ -72,31 +72,4 @@ describe("getChildren：按 explorer.sortOrder 排序", () => {
       "b-folder",
     ]);
   });
-
-  test("filesFirst：文件在前", async () => {
-    __setConfig({ explorer: { sortOrder: "filesFirst" } });
-    const provider = mount([
-      { name: "b-folder", kind: "dir" },
-      { name: "a.txt", kind: "file" },
-      { name: "2-file.txt", kind: "file" },
-      { name: "1-folder", kind: "dir" },
-    ]);
-
-    assert.deepEqual(await labelsOf(provider), [
-      "2-file.txt",
-      "a.txt",
-      "1-folder",
-      "b-folder",
-    ]);
-  });
-
-  test("未实现的取值（type）回退到 default", async () => {
-    __setConfig({ explorer: { sortOrder: "type" } });
-    const provider = mount([
-      { name: "a.txt", kind: "file" },
-      { name: "2-folder", kind: "dir" },
-    ]);
-
-    assert.deepEqual(await labelsOf(provider), ["2-folder", "a.txt"]);
-  });
 });

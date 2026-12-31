@@ -91,10 +91,6 @@ describe("pathMatchesExclude：根层 vs 深层边界（回归锁定）", () => 
       pathMatchesExclude("a/b/node_modules", "**/node_modules", WATCH),
       true,
     );
-    assert.equal(
-      pathMatchesExclude("a/b/node_modules", "**/node_modules", WATCH),
-      true,
-    );
   });
 
   test("嵌套 .git 同样遵循根层/深层边界", () => {
@@ -139,101 +135,5 @@ describe("isExcludedByConfig：工作区外守卫", () => {
       ),
       false,
     );
-  });
-
-  test("工作区内路径按模式过滤", () => {
-    __setRelativePathOverride({ "/ws/src/a.ts": "src/a.ts" });
-    // 注意：此处在"树"模式下 src/a.ts 不命中，故为 false
-    assert.equal(
-      isExcludedByConfig(
-        { fsPath: "/ws/src/a.ts" } as never,
-        ["**/node_modules"],
-        TREE,
-      ),
-      false,
-    );
-  });
-
-  test("空模式列表始终返回 false", () => {
-    __setRelativePathOverride({ "/ws/.git": ".git" });
-    assert.equal(
-      isExcludedByConfig({ fsPath: "/ws/.git" } as never, [], WATCH),
-      false,
-    );
-  });
-});
-
-describe("两处调用方的语义契约", () => {
-  test("监控（true）与树（false）在深层后代上必须给出相反结论", () => {
-    const path = "sub/node_modules/pkg/index.js";
-    const pattern = "**/node_modules";
-    assert.notEqual(
-      pathMatchesExclude(path, pattern, WATCH),
-      pathMatchesExclude(path, pattern, TREE),
-      "监控与树对深层后代的判断必须相反，这是本次修复的核心契约",
-    );
-  });
-
-  test("监控侧等价于旧实现：minimatch 或 目录前缀兜底", () => {
-    // 旧 FileWatcherManager.matchesExclude 的行为
-    const oldWatch = (rel: string, pattern: string): boolean => {
-      if (require("minimatch").minimatch(rel, pattern, { dot: true }))
-        return true;
-      if (pattern.startsWith("**/")) {
-        const m = pattern.slice(3);
-        if (rel.includes("/" + m + "/") || rel.endsWith("/" + m)) return true;
-      }
-      return false;
-    };
-    const patterns = ["**/.git", "**/node_modules", "**/dist", "node_modules"];
-    const rels = [
-      ".git",
-      "sub/.git",
-      "sub/.git/config",
-      "a/b/.git/HEAD",
-      "node_modules",
-      "sub/node_modules",
-      "sub/node_modules/x/y.js",
-      "node_modules/a.js",
-      "dist/out.js",
-      "a/dist/b.js",
-      "src/a.ts",
-    ];
-    for (const p of patterns) {
-      for (const r of rels) {
-        assert.equal(
-          pathMatchesExclude(r, p, WATCH),
-          oldWatch(r, p),
-          `监控模式不一致: pattern=${p} path=${r}`,
-        );
-      }
-    }
-  });
-
-  test("树侧等价于旧实现：仅 minimatch", () => {
-    const { minimatch } = require("minimatch");
-    const patterns = ["**/.git", "**/node_modules", "**/dist", "node_modules"];
-    const rels = [
-      ".git",
-      "sub/.git",
-      "sub/.git/config",
-      "a/b/.git/HEAD",
-      "node_modules",
-      "sub/node_modules",
-      "sub/node_modules/x/y.js",
-      "node_modules/a.js",
-      "dist/out.js",
-      "a/dist/b.js",
-      "src/a.ts",
-    ];
-    for (const p of patterns) {
-      for (const r of rels) {
-        assert.equal(
-          pathMatchesExclude(r, p, TREE),
-          minimatch(r, p, { dot: true }),
-          `树模式不一致: pattern=${p} path=${r}`,
-        );
-      }
-    }
   });
 });

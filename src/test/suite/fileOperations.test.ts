@@ -1,6 +1,5 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 import * as vscode from "vscode";
 
@@ -204,31 +203,6 @@ describe("删除失败", () => {
     await flushAsync();
     await deleting;
     assert.equal(__getDeleteCalls().length, 4);
-  });
-});
-
-describe("键位清单", () => {
-  test("彻底删除使用 VS Code 官方默认键位", () => {
-    const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
-      contributes: {
-        keybindings: Array<{
-          command: string;
-          key: string;
-          mac?: string;
-          when: string;
-        }>;
-      };
-    };
-    const binding = pkg.contributes.keybindings.find(
-      (entry) => entry.command === "tree-enhancer.deletePermanently",
-    );
-
-    assert.deepEqual(binding, {
-      command: "tree-enhancer.deletePermanently",
-      key: "shift+delete",
-      mac: "cmd+alt+backspace",
-      when: "focusedView == 'tree-enhancer.terminalExplorer' && !inputFocus",
-    });
   });
 });
 

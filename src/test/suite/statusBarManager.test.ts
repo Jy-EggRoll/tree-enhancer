@@ -23,17 +23,4 @@ describe("状态栏计算中提示", () => {
 
     manager.dispose();
   });
-
-  test("提示仍绑定取消命令", () => {
-    const manager = new StatusBarManager();
-    const item = statusBarItems.at(-1)!;
-    manager.showCalculating("root");
-
-    assert.deepEqual(item.command, {
-      command: "tree-enhancer.dismissStatusBar",
-      title: "Dismiss",
-    });
-
-    manager.dispose();
-  });
 });

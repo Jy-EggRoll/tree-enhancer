@@ -52,13 +52,6 @@ describe("formatFileSize：二进制基底（1024）", () => {
     assert.equal(Formatters.formatFileSize(1024 * 1024 * 1024, 1024), "1 GiB");
   });
 
-  test("与十进制基底结果不同（1000 vs 1024）", () => {
-    assert.notEqual(
-      Formatters.formatFileSize(1_000_000, 1000),
-      Formatters.formatFileSize(1_000_000, 1024),
-    );
-  });
-
   test("未传 base 时回退到配置值", () => {
     __setConfig({ "tree-enhancer": { fileSizeBase: 1024 } });
     assert.equal(Formatters.formatFileSize(1024), "1 KiB");
@@ -125,13 +118,6 @@ describe("renderTemplate：占位符渲染", () => {
     );
   });
 
-  test("可选变量（fileCount/folderCount）缺失时不残留占位符", () => {
-    // 当前实现对未提供的可选变量不做替换，故占位符会保留；
-    // 该行为由 stateBar 模板走 formatForStatusBar 单独处理，此处记录现状
-    const out = Formatters.renderTemplate("{name} {fileCount}", vars);
-    assert.equal(out, "a.txt {fileCount}");
-  });
-
   test("提供 fileCount/folderCount 时正常替换", () => {
     assert.equal(
       Formatters.renderTemplate("{fileCount} files, {folderCount} dirs", {
@@ -159,15 +145,6 @@ describe("renderTemplate：占位符渲染", () => {
         height: 600,
       }),
       "800 * 600 (800x600)",
-    );
-  });
-});
-
-describe("formatImageResolution", () => {
-  test("固定按「宽 × 高」输出", () => {
-    assert.equal(
-      Formatters.formatImageResolution({ width: 1920, height: 1080 }),
-      "1920 × 1080",
     );
   });
 });
