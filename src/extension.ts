@@ -14,6 +14,7 @@ import {
 import { TerminalFileDragAndDrop } from "./terminalExplorer/treeDragAndDrop";
 import { FileOperationHandlers } from "./terminalExplorer/fileOperations";
 import { followGitRepository } from "./terminalExplorer/gitRepositoryFollow";
+import { openRepositoryInNewWindow } from "./sourceControl";
 import sourceMapSupport from "source-map-support";
 
 const log = getLogger();
@@ -103,6 +104,16 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(calculateCommand);
   context.subscriptions.push(dismissCommand);
   context.subscriptions.push(calculateFolderCommandHandler);
+
+  // 源代码管理视图的仓库右键菜单：用新窗口打开仓库根目录。
+  // 与终端文件浏览器无关，故不放在下方按配置启停的注册区。
+  const openRepositoryCommand = vscode.commands.registerCommand(
+    "tree-enhancer.openRepositoryInNewWindow",
+    (sourceControl?: vscode.SourceControl) => {
+      void openRepositoryInNewWindow(sourceControl);
+    },
+  );
+  context.subscriptions.push(openRepositoryCommand);
 
   // 文件监控管理器：统一创建所有文件系统监控器
   //（工作区文件夹递归监控 + 终端 CWD 非递归监控）。

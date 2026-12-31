@@ -17,5 +17,6 @@ import "./formatters.test";
 import "./gitRepositoryFollow.test";
 import "./paste.test";
 import "./pasteNaming.test";
+import "./sourceControl.test";
 import "./statusBarManager.test";
 import "./treeDataProvider.test";

@@ -18,6 +18,7 @@
   - 顶栏提供“打开当前文件夹”与“强制刷新”两个按钮：前者一键以新窗口打开当前根目录（终端 CWD）；后者全量刷新整棵自定义树。文件监控器采用非递归模式（仅监听当前目录直接子节点），深层目录的增删不会自动刷新，需要手动刷新
   - 符号链接文件与文件夹行最右侧显示官方同款 ⤷ 箭头标识，悬浮时显示“符号链接” tooltip
   - 可通过设置开启遵循 `files.exclude` 排除规则（默认关闭，显示全部文件与文件夹）
+- 源代码管理：内置 Git 仓库在源代码管理视图的存储库右键菜单中新增“在新窗口中打开仓库”，以新窗口打开仓库根目录
 - 文件信息：悬浮在文件上时，显示文件的详细信息，支持所有文件类型；媒体文件会额外读取元信息，如图片的分辨率（当前版本只支持图片，日后会逐渐加入更多媒体文件类型）。
 
   ![文件信息](https://raw.githubusercontent.com/Jy-EggRoll/tree-enhancer/refs/heads/main/readme-img/文件信息.png)
@@ -79,6 +80,7 @@
   - Title-bar buttons: "Open Current Folder" opens the current root directory (terminal CWD) in a new window; "Refresh" fully reloads the whole custom tree. Because the file watcher is non-recursive (watching only the direct children of the current directory), changes in deeper directories do not trigger an automatic refresh, so use Refresh manually
   - Symbolic links show the official ⤷ arrow badge on the far right, with a localized "Symbolic Link" tooltip
   - Optionally respects the `files.exclude` patterns via settings (off by default; shows all files and folders)
+- Source Control: built-in Git repositories gain "Open Repository in New Window" in the repository context menu of the Source Control view, opening the repository root in a new window
 - File Information: When hovering over a file, its detailed information is displayed, supporting all file types; media files additionally expose metadata such as image resolution (only images are supported in the current version; more media file types will be added gradually in the future).
 
   ![File Information](https://raw.githubusercontent.com/Jy-EggRoll/tree-enhancer/refs/heads/main/readme-img/文件信息.png)

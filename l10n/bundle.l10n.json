@@ -42,6 +42,7 @@
   "Paste failed: {0}": "Paste failed: {0}",
   "Paste failed: {0}. {1}": "Paste failed: {0}. {1}",
   "Please select a file in the Terminal File Explorer first.": "Please select a file in the Terminal File Explorer first.",
+  "Please select a repository in the Source Control view first.": "Please select a repository in the Source Control view first.",
   "Rename": "Rename",
   "Replace": "Replace",
   "Select a workspace file to open in a new window": "Select a workspace file to open in a new window",

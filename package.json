@@ -96,6 +96,11 @@
       },
       {
         "category": "Tree Enhancer",
+        "command": "tree-enhancer.openRepositoryInNewWindow",
+        "title": "%description.sourceControl.openRepositoryInNewWindow%"
+      },
+      {
+        "category": "Tree Enhancer",
         "command": "tree-enhancer.refreshTerminalExplorer",
         "icon": "$(refresh)",
         "title": "%description.terminalExplorer.refresh%"
@@ -227,6 +232,13 @@
           "command": "tree-enhancer.calculateFolder",
           "group": "navigation@99",
           "when": "explorerResourceIsFolder"
+        }
+      ],
+      "scm/sourceControl": [
+        {
+          "command": "tree-enhancer.openRepositoryInNewWindow",
+          "group": "99_terminal@1",
+          "when": "scmProvider == git && scmProviderHasRootUri"
         }
       ],
       "view/item/context": [

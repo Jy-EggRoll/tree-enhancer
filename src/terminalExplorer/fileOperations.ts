@@ -7,6 +7,7 @@ import { ConfigManager } from "../config";
 import type { IncrementalNaming } from "../types";
 import { getErrorMessage, getLogger } from "../utils/func";
 import { isSameOrDescendantPath, isSamePath } from "../utils/pathRelation";
+import { openFolderInNewWindow as openUriInNewWindow } from "../utils/openFolder";
 import { ClipboardState } from "./clipboardState";
 import { incrementFileName } from "./pasteNaming";
 
@@ -265,12 +266,8 @@ export class FileOperationHandlers {
   }
 
   /**
-   * 在新窗口中打开文件夹。
-   * 等价于在终端执行 `code <路径>`：通过官方内置命令 vscode.openFolder 实现，
-   * 传入 forceNewWindow: true 强制新窗口打开。
-   * 注意：vscode.openFolder 以同一窗口打开会关闭当前扩展宿主进程，
-   * 因此一律使用新窗口，避免中断本扩展的运行。
-   * 远程环境下传入的 uri 为 vscode-remote://，会在新窗口以远程宿主打开。
+   * 在新窗口中打开文件夹（右键菜单）。
+   * 打开方式与一律新窗口的原因见 utils/openFolder。
    */
   public async openFolderInNewWindow(
     items: TerminalFileTreeItem[],
@@ -282,24 +279,19 @@ export class FileOperationHandlers {
     if (!item.isDirectory) {
       return;
     }
-    await vscode.commands.executeCommand("vscode.openFolder", item.uri, {
-      forceNewWindow: true,
-    });
+    await openUriInNewWindow(item.uri);
   }
 
   /**
    * 在新窗口中打开当前根目录（终端 CWD）。
    * 供顶栏按钮使用（无树项参数）；无活动终端/CWD 时静默返回。
-   * 打开方式与 openFolderInNewWindow 相同（vscode.openFolder + forceNewWindow）。
    */
   public async openCurrentFolder(): Promise<void> {
     const cwd = this.treeProvider.cwd;
     if (!cwd) {
       return;
     }
-    await vscode.commands.executeCommand("vscode.openFolder", cwd, {
-      forceNewWindow: true,
-    });
+    await openUriInNewWindow(cwd);
   }
 
   /**
@@ -374,9 +366,7 @@ export class FileOperationHandlers {
       target = picked.uri;
     }
 
-    await vscode.commands.executeCommand("vscode.openFolder", target, {
-      forceNewWindow: true,
-    });
+    await openUriInNewWindow(target);
   }
 
   /**
